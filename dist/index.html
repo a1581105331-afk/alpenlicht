@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#0b1d31" />
+    <title>雪岭之夜 · Alpenlicht</title>
+    <link rel="stylesheet" href="/assets/main-P5KB22N3.css" />
+  </head>
+  <body>
+    <main id="world">
+      <canvas id="village" aria-label="瑞士冬日小镇，可拖动环顾，用方向键行走，点木屋拜访"></canvas>
+      <div class="fade"></div>
+      <div id="loading" role="status">
+        <div class="loader"></div>
+        雪岭之夜
+      </div>
+      <header class="top">
+        <div class="brand">
+          <svg width="47" height="39" viewBox="0 0 52 42" aria-hidden="true">
+            <path
+              d="M2 35 18 12 33 35M12 35 30 5 50 35H2M24 15 28 18 31 13 37 17M14 19 18 21 21 18"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linejoin="round"
+              fill="none"
+            />
+            <path d="M42 3l1.3 4.6L48 9l-4.7 1.4L42 15l-1.3-4.6L36 9l4.7-1.4Z" fill="currentColor" />
+          </svg>
+          <div><b>雪岭之夜</b><span>ALPENLICHT</span></div>
+        </div>
+        <nav>
+          <button data-go="choices" class="glass">挑小屋</button>
+          <button data-go="towns" class="glass">换小镇 <span>⌄</span></button>
+          <button data-go="home" class="ivory" id="home" disabled>入住</button>
+        </nav>
+      </header>
+      <button id="keychain" class="glass" data-go="key" hidden>
+        <svg
+          width="17"
+          height="17"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="16" cy="8" r="5.6" />
+          <path d="M12 12 2.7 21.3M5 19l3 3M8 16l2.2 2.2" />
+        </svg>
+        <span id="keyLabel">找回小屋</span>
+      </button>
+      <div id="overlook">
+        <div>
+          <div class="label" id="region"></div>
+          <h1 id="name">雪峰镇</h1>
+          <div class="count"><i></i><span id="status"></span></div>
+        </div>
+        <button data-go="begin" class="ivory enter">步入小镇 <span>⟶</span></button>
+      </div>
+      <div id="onFoot" hidden>
+        <div id="frost" aria-hidden="true" hidden></div>
+        <div id="snowSight" hidden aria-hidden="true">
+          <svg
+            viewBox="0 0 52 52"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.5"
+            stroke-linecap="round"
+          >
+            <circle cx="26" cy="26" r="15" stroke-width="1" opacity=".72" />
+            <circle cx="26" cy="26" r="2.4" fill="currentColor" stroke="none" />
+            <path d="M3 26h10m26 0h10M26 3v10m0 26v10" />
+          </svg>
+          <i id="snowImpact"></i><span id="snowRange"></span><span id="snowHint"></span>
+        </div>
+        <div id="snowWork" role="status" hidden>
+          <span id="snowStep"></span>
+          <div><i id="snowProgress"></i></div>
+        </div>
+        <div id="snowAim" hidden></div>
+        <div id="snowStatus" role="status" hidden></div>
+        <div id="snowPlay" aria-label="街头玩雪" hidden>
+          <button data-snow="pack" id="packSnow" title="团 3 个雪球 (F)">
+            <svg viewBox="0 0 32 30" aria-hidden="true">
+              <circle cx="16" cy="10" r="7" />
+              <circle cx="9" cy="21" r="7" />
+              <circle cx="23" cy="21" r="7" /></svg
+            >团雪球<kbd>F</kbd>
+          </button>
+          <button data-snow="build" title="随地堆雪人 (B)">
+            <svg viewBox="0 0 32 30" aria-hidden="true">
+              <circle cx="16" cy="20" r="9" />
+              <circle cx="16" cy="9" r="6" />
+              <path fill="#db4041" stroke="none" d="M9 5Q15-6 22 5ZM8 14h16v4H8zm11 3h4v7h-4z" />
+              <path stroke="#143652" stroke-width="2.7" d="M14 8v2m5-2v2" /></svg
+            ><span id="buildName">堆雪人</span><kbd>B</kbd>
+          </button>
+          <button data-snow="throw" id="pitchSnow" title="轻按快投，长按瞄准，松开投出（空格）">
+            <svg viewBox="0 0 32 30" aria-hidden="true">
+              <path
+                fill="none"
+                stroke="#94e1ff"
+                stroke-width="2"
+                stroke-linecap="round"
+                d="m2 23 9-7M8 27l9-7M5 14l5-4"
+              />
+              <circle cx="21" cy="10" r="9" /></svg
+            >投雪球<small id="snowStock">3 / 6</small><kbd>长按空格瞄准</kbd>
+          </button>
+        </div>
+        <button
+          class="glass"
+          id="spark"
+          data-go="fire"
+          title="点亮手里的呲呲花，同镇 3 人一起点亮就会放烟花（G）"
+        >
+          <svg
+            width="21"
+            height="21"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="#ffdf9a"
+            stroke-linecap="round"
+            stroke-width="1.65"
+            aria-hidden="true"
+          >
+            <path d="M12 2v4M12 16v6M2 11h4M18 11h4M5 4l3 3M16 15l3 3M19 4l-3 3M8 15l-3 3" />
+            <path d="m12 8 .9 2.1 2.1.9-2.1.9L12 14l-.9-2.1L9 11l2.1-.9Z" fill="#ffd586" /></svg
+          ><span id="sparkName">点呲呲花　G</span><small id="sparkInfo"></small>
+        </button>
+        <div id="nametags" aria-hidden="true"></div>
+        <button id="company" data-go="company" class="glass">正在连接</button>
+        <button id="present" class="ivory" hidden></button>
+        <button id="stick" aria-label="拖动摇杆移动"><span></span></button>
+        <button id="near" class="ivory" data-go="near" hidden></button>
+        <div class="paths">
+          <button class="ivory" id="explore" data-go="explore">领热可可</button>
+          <button class="glass" data-go="map">地图</button>
+          <button class="glass" data-go="ski">特技滑雪</button>
+          <button class="glass" data-go="visit">串门</button>
+        </div>
+        <section id="race" hidden aria-label="滑雪比赛">
+          <div class="timing">
+            <strong id="score"></strong><span id="gates"></span><span id="tries"></span>
+          </div>
+          <div class="segment">
+            <div><span id="stage"></span><span id="clock"></span></div>
+            <div class="length">
+              <i id="skiProgress"></i>
+              <div id="milestones"></div>
+            </div>
+          </div>
+          <div class="skiActions">
+            <button class="glass" data-go="restart" aria-label="重新出发">↻</button
+            ><button class="glass" data-go="quit">退出</button>
+          </div>
+          <div id="countdown"></div>
+          <div id="feedback"></div>
+          <div class="speedometer"><span id="chain"></span><b id="speed"></b> km/h</div>
+          <div class="airButtons">
+            <button data-move="32" id="switchRide"><b>180°</b><span id="rideDirection">倒滑 X</span></button>
+            <button data-move="8"><b>360°</b><span>转体 J</span></button>
+            <button data-move="16"><b>↷</b><span>空翻 K</span></button>
+          </div>
+          <button class="ivory" id="trick">
+            <strong id="trickName">蓄力</strong><span id="trickTip">松开起跳</span>
+          </button>
+          <div id="tip"></div>
+          <div class="chargebar" hidden><i id="power"></i></div>
+        </section>
+        <div class="keys">WASD 移动　·　拖动环顾　·　点雪路行走</div>
+      </div>
+      <aside id="parcel" hidden></aside>
+      <button id="help" class="glass" data-go="help" aria-label="漫游提示">?</button>
+    </main>
+    <dialog id="panel" aria-labelledby="dialogTitle"></dialog>
+    <div id="room" hidden></div>
+    <div id="notify" role="status" hidden></div>
+    <script type="module" src="/assets/main-FDIR3W4T.js"></script>
+  </body>
+</html>

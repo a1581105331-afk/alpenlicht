@@ -1,0 +1,76 @@
+# 代码导读
+
+第一次看这个项目，建议先在本地运行 `node server.mjs`，打开 [小镇](http://127.0.0.1:8787/)。选一间空房，放一个摆件，再点「保存并点亮」。下面沿着这次操作读代码。
+
+## 从哪里开始读
+
+| 你想弄清什么 | 先打开这里 | 搜索这些函数 |
+| --- | --- | --- |
+| 页面怎样启动，按钮点下去会发生什么 | [src/main.js](../src/main.js) | `startup`、`dispatch`、`update` |
+| 谁负责接收请求和识别访客 | [server.mjs](../server.mjs) | `createVillage`、`route` |
+| 谁决定空房、预留时间和亮灯状态 | [server/store.mjs](../server/store.mjs) | `assign`、`publish`、`towns` |
+| 另一位玩家怎样看到变化 | [src/live.js](../src/live.js) | `connect`、`report` |
+| 街景怎样跟着变化 | [src/world/walk.js](../src/world/walk.js) | `regenerate`、`relight`、`render` |
+
+浏览器负责界面、Three.js 场景和输入。Node.js 在同一端口提供页面和 API，使用 SQLite 保存重启后仍要保留的内容。
+
+```mermaid
+flowchart LR
+  subgraph browser["浏览器"]
+    UI["main.js · 页面和操作"]
+    Room["room/ · 布置和留言"]
+    View["world/ · 街景与镜头"]
+    Live["live.js · 实时连接"]
+    UI --> Room
+    UI --> View
+    Live --> UI
+    Live --> View
+  end
+  subgraph node["单个 Node.js 进程"]
+    API["server.mjs · 请求入口"]
+    Store["store.mjs · 住户和存档"]
+    Online["presence.mjs · 同镇互动"]
+    API --> Store
+    API --> Online
+  end
+  UI -->|"入住和查询"| API
+  Room -->|"保存布置"| API
+  Live -->|"上报位置和动作"| API
+  API -->|"SSE 推送"| Live
+  Store --> DB[("SQLite")]
+```
+
+## 一间小屋是怎么亮起来的
+
+1. **打开页面。** `startup()` 请求 `GET /api/state?brief=1`。返回的 `towns` 包含各镇的 `busy` 和 `lit` 房号列表，`me` 表示这位访客的住址。首屏省去了室内照片。浏览器只要保留本站的身份 Cookie，下次就能找回住址。
+2. **选房。** `dispatch()` 根据按钮的 `data-go` 分派操作。`checkIn()` 调用 `POST /api/join`。服务端的 `assign()` 在事务中确认空位。选了楼就从这栋楼的空房抽取，否则从全镇抽取。新住户有 30 分钟完成第一次保存。
+3. **布置。** `open()` 按需加载 [room.js](../src/room/room.js)。`openRoom()` 维护编辑中的摆件，照片先在浏览器压缩。移动家具不会逐帧写入数据库。
+4. **保存。** `PUT /api/room` 进入 `publish()`。[validation.mjs](../server/validation.mjs) 校验摆件和图片，[images.mjs](../server/images.mjs) 处理图片引用和去重。写入布置和清除预留期限在同一事务内完成。期限为空就表示这间房已点亮。
+5. **邻居看到灯亮。** `broadcast()` 通过 SSE（服务器发送事件）把镇级摘要推给已连接的浏览器。`live.js` 把摘要交给 `main.js`，`update()` 比较前后的亮灯列表，调用 `relight()` 更新受影响的楼。想看室内陈设时才读取 `GET /api/room/{town}/{room}`。
+
+**读房号时注意下标。** 镇编号为 0 到 2，每镇房号为 0 到 23。例子里的房号 9 属于第 3 栋楼，因为楼下标为 `Math.floor(9 / 4) = 2`，楼内窗位为 `9 % 4 = 1`。页面用 `address()` 把内部编号转换成门牌。看房、点灯和地图标记都要遵循同一编号规则。
+
+## 一颗雪球怎样击中另一位玩家
+
+打开普通窗口和无痕窗口，进入同一镇。一个窗口按住空格瞄准，在另一个窗口观察命中结果。可以在开发者工具的网络面板里筛选 `people`。
+
+1. [snow-input.js](../src/activities/snow-input.js) 区分快投和长按瞄准。[snowplay.js](../src/activities/snowplay.js) 的 `preview()` 预测弹道，`act()` 在松手时发起投掷。
+2. [live.js](../src/live.js) 通过 `GET /api/people?town=0` 这样的长连接取得 `hello` 事件。事件中的令牌只代表本次连接。投掷请求通过 `POST /api/people/snow` 发出。
+3. [presence.mjs](../server/presence.mjs) 的 `snow()` 处理投掷，`tickSnow()` 判定墙壁和目标。客户端和服务端都调用 [snow-flight.js](../src/shared/snow-flight.js)。实际命中由服务端确认，再通过 `snow` 事件通知同镇玩家。
+4. 浏览器根据事件绘制飞行、雪雾和减速效果。在线位置、飞行中的雪球、雪人和烟花保存在进程内存，重启后清空。小屋、留言、手作库存、照片和排行榜存在 SQLite 中。
+
+**为什么有两种身份？** 住户由 Cookie 识别，街头的旅人由连接令牌识别。同一浏览器的两个标签页可以操作同一间房，却有各自的街头位置。测试两户人家时请使用隔离的浏览器会话。
+
+## 常见修改怎么下手
+
+| 想做的事 | 改动入口 | 要一起检查的地方 |
+| --- | --- | --- |
+| 调整上下拖动方向 | [camera.js](../src/world/camera.js) 的 `dragPitch` | 屏幕向下为正，相机抬头为正。[相机测试](../test/camera.test.mjs) 覆盖三个镇的观景台和街道 |
+| 改变楼的位置 | [districts.js](../src/world/districts.js) 的 `houses` | [门口和寻路](../src/world/paths.js)、[地图](../src/atlas/atlas-art.js) 和 [路径测试](../test/paths.test.mjs) |
+| 新增摆件 | [lumi-objects.js](../src/room/lumi-objects.js) 的 `makeOrnaments` | [布局约束](../src/room/room-layout.js)、服务端 `IDS` 允许列表、[保存测试](../test/server.test.mjs) |
+| 改滑雪得分 | [ski.js](../src/shared/ski.js) 的 `createRace` | 浏览器提交按键记录，服务端 [scores.mjs](../server/scores.mjs) 用 `replay()` 重演。用 [滑雪测试](../test/ski.test.mjs) 检查两端结果 |
+| 修改多人事件 | [presence.mjs](../server/presence.mjs) 和 [live.js](../src/live.js) | 新旧客户端的兼容性、断线重连和 [多人测试](../test/presence.test.mjs) |
+
+修改源码后运行 `npm run check`。[build.mjs](../build.mjs) 会生成浏览器资源和 `dist/street-bounds.dat`，后者让服务端在不加载 Three.js 场景的情况下判断雪球是否撞墙。重启本地进程，让静态文件索引和碰撞数据一同更新。
+
+继续阅读 [如何参与开发](../CONTRIBUTING.md) · [玩家操作](PLAY.md) · [部署与备份](../DEPLOY.md)

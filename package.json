@@ -1,0 +1,23 @@
+{
+  "name": "alpenlicht",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node server.mjs",
+    "test": "node --test test/*.test.mjs",
+    "check": "npm run format:check && npm run build && npm test",
+    "format": "prettier --write \"*.mjs\" \"src/**/*.{js,css,html}\" \"server/**/*.mjs\" \"test/**/*.mjs\" package.json",
+    "format:check": "prettier --check \"*.mjs\" \"src/**/*.{js,css,html}\" \"server/**/*.mjs\" \"test/**/*.mjs\" package.json"
+  },
+  "devDependencies": {
+    "@jsquash/webp": "1.5.0",
+    "esbuild": "0.25.9",
+    "prettier": "3.5.3",
+    "three": "0.160.0"
+  }
+}

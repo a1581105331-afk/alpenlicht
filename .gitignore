@@ -1,0 +1,27 @@
+# The local demo and runtime image serve the prebuilt client.
+!/dist/
+!/dist/**
+
+node_modules/
+data/
+*.sqlite
+*.sqlite-*
+.env
+.env.*
+!.env.example
+.npmrc
+*.pem
+*.key
+*.p12
+*.pfx
+id_ed25519*
+id_rsa*
+*.tgz
+*.tar.gz
+*.zip
+backup*/
+coverage/
+__pycache__/
+*.pyc
+.DS_Store
+*.log

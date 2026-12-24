@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.webp binary
+*.gz binary
+dist/** linguist-generated=true
+# Generated shader strings come from Three.js and must retain their original bytes.
+dist/assets/*.js -whitespace

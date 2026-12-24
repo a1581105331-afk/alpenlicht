@@ -1,0 +1,8 @@
+# Replace the hostname and merge this block into the host's Caddyfile.
+village.example.com {
+	reverse_proxy 127.0.0.1:8787 {
+		transport http {
+			keepalive 3s
+		}
+	}
+}

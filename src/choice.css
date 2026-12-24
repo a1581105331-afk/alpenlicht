@@ -1,0 +1,277 @@
+/* 选房和串门共用的建筑卡片、立面预览及房间入口。 */
+#panel:has(.homes),
+#panel:has(.suiteCard) {
+  padding: clamp(14px, 2.3vw, 26px);
+  max-height: 94dvh;
+  background: #fffaee;
+  width: min(962px, 95vw, 118dvh);
+}
+#panel:has(.homes) header,
+#panel:has(.suiteCard) header {
+  margin-bottom: 13px;
+}
+#panel:has(.homes) h2,
+#panel:has(.suiteCard) h2 {
+  font-size: 23px;
+}
+#panel:has(.suiteCard) {
+  width: min(856px, 95vw);
+}
+.homes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 13px;
+  line-height: 1.35;
+}
+.homes button {
+  position: relative;
+  text-align: left;
+  background: white;
+  border-radius: 15px;
+  box-shadow: 0 1px 5px #43351920;
+  border: 1px solid #59491c1f;
+  padding: 0;
+  overflow: hidden;
+}
+.homes button:hover {
+  outline: 2px solid #9a4e38;
+}
+.homes .pane,
+.suiteCard .pane {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  background: #294863;
+}
+.pane canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.homes button:hover canvas {
+  transform: scale(1.05);
+}
+.homes canvas {
+  transition: transform 0.28s;
+}
+.homes b,
+.homes small {
+  display: block;
+  margin: 0 12px;
+}
+.homes b {
+  margin-top: 9px;
+  font-size: 16px;
+}
+.homes b:after {
+  content: '看房 ›';
+  font-size: 13px;
+  font-weight: 500;
+  color: #98402a;
+  float: right;
+}
+.homes small {
+  font-size: 13px;
+  margin-top: 3px;
+  color: #786558;
+  margin-bottom: 10px;
+}
+.homes i {
+  position: absolute;
+  top: 9px;
+  left: 9px;
+  background: #122b42da;
+  color: #fff8dd;
+  padding: 4px 9px;
+  border-radius: 19px;
+  font-size: 12px;
+  font-style: normal;
+}
+.homes i.mine {
+  background: #026452;
+}
+.homeEnd,
+.roomToggles {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+}
+.homeEnd {
+  margin-top: 16px;
+  color: #665748;
+  font-size: 13px;
+}
+#panel .homeEnd button {
+  width: auto;
+  margin: 0;
+  white-space: nowrap;
+  padding: 11px 22px;
+}
+.suiteCard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 282px;
+  gap: 21px;
+}
+.suiteCard .pane {
+  border-radius: 14px;
+  isolation: isolate;
+}
+.turnHouse {
+  cursor: grab;
+  touch-action: none;
+}
+.turnHouse:active {
+  cursor: grabbing;
+}
+.pane figcaption {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 40px;
+  padding: 3px 12px;
+  white-space: nowrap;
+  background: #102e48bd;
+  color: #fff;
+  font-size: 12px;
+  pointer-events: none;
+}
+.roomToggles button {
+  font-size: 13px;
+  line-height: 2.1;
+  color: #4a635d;
+  padding: 3px 7px;
+  margin-top: 6px;
+}
+.roomToggles button.active {
+  font-weight: 650;
+  border-bottom: 2px solid #a93724;
+  color: #932717;
+}
+.insideModel {
+  position: absolute;
+  inset: 0;
+  background: #2c211d;
+  display: grid;
+  place-items: center;
+}
+.insideModel img {
+  width: 100%;
+  height: auto;
+}
+.suiteCard .byWindow {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.byWindow strong {
+  font:
+    600 20px/1.5 'Songti SC',
+    serif;
+}
+.doorList {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 10px;
+}
+#panel .doorList button.tile {
+  padding: 8px 10px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  font-size: 14px;
+  margin: 0;
+  border-radius: 8px;
+}
+#panel .doorList button.tile span {
+  margin: 0;
+  font-size: 12px;
+}
+#panel .byWindow .primary {
+  background: #9e3528;
+  font-weight: 600;
+}
+#panel .byWindow p {
+  font-size: 13px;
+  margin: 4px 0;
+  color: #706054;
+}
+#panel .byWindow .minor {
+  margin: 5px auto 0;
+}
+@media (max-width: 735px) {
+  .suiteCard {
+    display: block;
+  }
+  #panel:has(.suiteCard) {
+    width: min(470px, 94vw);
+  }
+  .suiteCard .byWindow {
+    margin-top: 11px;
+  }
+  .suiteCard .pane {
+    max-width: min(100%, 50dvh);
+    margin: auto;
+  }
+  .homes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .homes small {
+    font-size: 11px;
+    margin: 3px 8px 8px;
+  }
+  .homes b {
+    font-size: 14px;
+    margin: 7px 8px 0;
+  }
+  .homes b:after {
+    content: '›';
+  }
+  .homes i {
+    font-size: 10px;
+    padding: 2px 7px;
+    left: 6px;
+    top: 6px;
+  }
+  .homeEnd {
+    font-size: 12px;
+  }
+  .top nav {
+    gap: 4px;
+  }
+  .top nav button {
+    padding: 8px 11px;
+  }
+  .top {
+    right: 12px;
+    left: 12px;
+  }
+  .top .brand span,
+  .top nav .glass span {
+    display: none;
+  }
+}
+@media (max-width: 410px) {
+  .top .brand svg {
+    display: none;
+  }
+  .top nav button {
+    padding: 8px 9px;
+  }
+  .top .brand b {
+    font-size: 14px;
+    letter-spacing: 0;
+  }
+}
+
+.homes.visiting b:after {
+  content: '去门口 ›';
+}
+@media (max-width: 735px) {
+  .homes.visiting b:after {
+    content: '›';
+  }
+}

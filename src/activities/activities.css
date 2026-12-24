@@ -1,0 +1,790 @@
+/* 同镇旅人、赠礼、滑雪比赛和活动面板。 */
+#company,
+#present {
+  position: absolute;
+  top: calc(90px + env(safe-area-inset-top));
+  font-size: 13px;
+  min-height: 41px;
+  right: calc(var(--pad) + 54px);
+  padding: 8px 15px;
+}
+#company:before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background: #ffcb83;
+  border-radius: 50%;
+  margin: 0 8px 2px 0;
+}
+#company.live:before {
+  background: #99e3be;
+}
+#present {
+  top: 64%;
+  left: 50%;
+  transform: translateX(-50%);
+  right: auto;
+  font-size: 15px;
+}
+#world.racing :is(.top, #help, #keychain, #near, .paths, .keys, #company, #present, #parcel) {
+  display: none;
+}
+#race .timing {
+  position: absolute;
+  top: calc(22px + env(safe-area-inset-top));
+}
+#race .timing {
+  left: var(--pad);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-variant-numeric: tabular-nums;
+}
+#race .timing span {
+  margin: 0;
+}
+#score {
+  color: #ffde94;
+  font-size: 18px;
+}
+#race [data-go='quit'] {
+  right: var(--pad);
+}
+#trick {
+  position: absolute;
+  right: var(--pad);
+  bottom: 6%;
+  width: 92px;
+  height: 92px;
+  touch-action: none;
+  border: 4px solid #fff9;
+  font-weight: 600;
+  font-size: 17px;
+  padding: 0;
+}
+#trick span {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+}
+#trick.air {
+  background: #ffd27b;
+  box-shadow: 0 0 28px #ffcd7b77;
+}
+#trick:active {
+  transform: scale(0.91);
+}
+#countdown,
+#feedback,
+#tip {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  text-align: center;
+  text-shadow: 0 2px 6px #001329;
+}
+#countdown {
+  top: 24%;
+  font:
+    600 clamp(50px, 9vw, 108px) Georgia,
+    serif;
+}
+#feedback {
+  top: 20%;
+  font-size: clamp(17px, 3vw, 29px);
+  color: #ffedb2;
+  font-weight: bold;
+  width: 85%;
+}
+#tip {
+  bottom: 8%;
+  background: #0e223bcc;
+  border-radius: 20px;
+  padding: 7px 16px;
+  font-size: 14px;
+}
+.bag {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.confection {
+  background: #f8eedd;
+  border-radius: 14px;
+  padding: 7px;
+  color: #59361e;
+  font-size: 13px;
+}
+.confection:disabled {
+  opacity: 1;
+}
+.confection:hover:enabled {
+  background: #efd7b2;
+}
+.sweet,
+.sweet svg {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+}
+#parcel {
+  position: absolute;
+  top: 20%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  background: #fff8e9;
+  color: #28384a;
+  padding: 7px 12px;
+  border-radius: 22px;
+  box-shadow: 0 10px 35px #0a213b44;
+  white-space: nowrap;
+  font-size: 14px;
+}
+#parcel .sweet {
+  width: 72px;
+}
+#parcel b {
+  display: block;
+}
+#parcel button {
+  border-radius: 30px;
+  background: #173845;
+  color: #fff;
+  padding: 8px 12px;
+}
+#parcel button:last-child {
+  background: none;
+  font-size: 22px;
+  color: #715235;
+  padding: 5px;
+}
+.result {
+  text-align: center;
+  padding: 14px;
+  background: #1c4251;
+  color: #f8d994;
+  border-radius: 16px;
+}
+.result b {
+  font-size: 31px;
+}
+#panel .result p {
+  color: white;
+}
+.ranklist h3 {
+  margin-bottom: 8px;
+}
+.ranklist ol {
+  padding: 0;
+  list-style: none;
+  counter-reset: rank;
+  margin: 0;
+}
+.ranklist li {
+  counter-increment: rank;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  padding: 9px 2px;
+  border-top: 1px solid #e6dacb;
+}
+.ranklist li:before {
+  content: counter(rank);
+  width: 20px;
+  color: #895531;
+}
+.ranklist li.self {
+  background: #ffecc8;
+}
+.ranklist li small {
+  color: #606967;
+}
+.ranklist li strong {
+  margin-left: auto;
+}
+@media (max-width: 660px) {
+  #company {
+    top: calc(70px + env(safe-area-inset-top));
+    font-size: 12px;
+    right: calc(var(--pad) + 47px);
+    padding: 8px 10px;
+  }
+  #world .paths {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 6px;
+  }
+  #world .paths button {
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+  #tip {
+    bottom: 27%;
+    width: max-content;
+    max-width: 88%;
+    font-size: 13px;
+  }
+  #race .timing {
+    font-size: 12px;
+    gap: 8px;
+    padding: 6px 11px;
+  }
+  #score {
+    font-size: 15px;
+  }
+  #panel .ranklist li {
+    font-size: 12px;
+    gap: 6px;
+  }
+  #panel .ranklist li:before {
+    width: 15px;
+  }
+  #parcel {
+    gap: 6px;
+  }
+  #parcel .sweet {
+    width: 58px;
+  }
+}
+@media (max-height: 540px) {
+  #feedback {
+    top: 26%;
+  }
+  #tip {
+    bottom: 5%;
+    max-width: 48%;
+  }
+  #world #present {
+    top: 53%;
+  }
+}
+#nametags {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#nametags span {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font: 600 12px system-ui;
+  background: #0a223cc4;
+  padding: 5px 10px;
+  color: #fff9ed;
+  border-radius: 15px;
+  white-space: nowrap;
+}
+.snowGuide {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  background: #fff5dbf5;
+  color: #2c4143;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 13px;
+  border-radius: 18px;
+  box-shadow: 0 3px 13px #11283d40;
+  white-space: nowrap;
+}
+.snowGuide:after {
+  content: '';
+  position: absolute;
+  left: calc(50% - 6px);
+  bottom: -6px;
+  border-width: 6px 6px 0;
+  border-style: solid;
+  border-color: #fff5dbf5 transparent transparent;
+}
+.snowGuide:hover {
+  background: white;
+}
+#panel .snowTalk {
+  padding: 14px;
+  background: #ecf2ed;
+  border-radius: 15px;
+  margin-bottom: 14px;
+}
+@media (max-width: 520px) {
+  .snowGuide {
+    font-size: 12px;
+    padding: 7px 9px;
+  }
+}
+#panel:has(.slopeTabs) {
+  width: min(508px, 94vw);
+  max-height: 93dvh;
+}
+.slopeTabs,
+.snowStart {
+  display: flex;
+  gap: 7px;
+}
+.slope {
+  flex: 1;
+  background: #f0ede4;
+  border: 1px solid #d9d5c8;
+  border-radius: 13px;
+  padding: 12px 4px;
+}
+.slope b,
+.slope small {
+  display: block;
+  white-space: nowrap;
+}
+.slope small {
+  color: #6a706e;
+  margin-top: 4px;
+}
+.slope.chosen {
+  background: #183c53;
+  color: white;
+  border-color: #183c53;
+}
+.slope.chosen small {
+  color: #ffe099;
+}
+#panel .courseInfo {
+  text-align: center;
+  font-weight: 600;
+  color: #85603a;
+  margin: 12px 0;
+}
+.raceHelp {
+  background: #f1f1ea;
+  border-radius: 14px;
+  padding: 6px 14px;
+}
+#panel .raceHelp p {
+  font-size: 13px;
+  line-height: 1.7;
+}
+.raceHelp b {
+  color: #203d51;
+  margin-right: 5px;
+}
+#panel .snowStart .primary {
+  flex: 1;
+}
+#panel .snowStart .primary + button {
+  background: #e7ede9;
+  color: #284551;
+}
+.howTo {
+  display: block;
+  color: #647180;
+  text-align: center;
+  margin-top: 10px;
+}
+#race {
+  font-variant-numeric: tabular-nums;
+}
+#race .timing {
+  display: grid;
+  gap: 1px;
+  align-items: start;
+  color: white;
+  padding: 11px 19px 12px;
+  font-size: 13px;
+  border-radius: 18px;
+  background: #0a1d33cc;
+  min-width: 150px;
+}
+#score {
+  font-size: 25px;
+  line-height: 1.27;
+  letter-spacing: 0.01em;
+}
+#tries {
+  color: #ffcab3;
+}
+#race .skiActions {
+  position: absolute;
+  top: calc(22px + env(safe-area-inset-top));
+  right: var(--pad);
+  display: flex;
+  gap: 7px;
+}
+#race .skiActions button {
+  position: static;
+  min-height: 42px;
+  padding: 8px 16px;
+}
+#race .skiActions button:first-child {
+  font-size: 24px;
+  line-height: 1;
+  padding: 0;
+  width: 42px;
+}
+.segment {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: calc(24px + env(safe-area-inset-top));
+  width: min(39vw, 450px);
+  border-radius: 18px;
+  padding: 10px 22px 17px;
+  background: #0b2237b8;
+}
+.segment > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  font-size: 14px;
+  gap: 8px;
+}
+.length,
+.chargebar {
+  height: 4px;
+  border-radius: 8px;
+  background: #d3efff55;
+  position: relative;
+  margin-top: 11px;
+}
+#skiProgress,
+#power {
+  position: absolute;
+  inset: 0;
+  transform-origin: left;
+  background: #ffe29a;
+  border-radius: 8px;
+}
+#milestones i {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%) rotate(45deg);
+  background: #c0f6ff;
+  width: 7px;
+  height: 7px;
+}
+#milestones .drop {
+  background: #ff865a;
+  width: 9px;
+  height: 9px;
+}
+#milestones .bridge {
+  width: 4px;
+  height: 12px;
+  transform: translate(-50%, -50%);
+  background: #e6d5b1;
+}
+.chargebar {
+  width: min(234px, 54vw);
+  height: 7px;
+  position: absolute;
+  bottom: 16%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #12294098;
+}
+#power {
+  background: linear-gradient(90deg, #cbedf1, #ffd485, #eb804d);
+}
+.speedometer {
+  position: absolute;
+  right: var(--pad);
+  bottom: calc(7% + 103px);
+  font-size: 13px;
+  text-align: right;
+  line-height: 1.22;
+  text-shadow:
+    0 2px 6px #021327,
+    0 1px 14px #05172a;
+}
+#chain {
+  display: block;
+  font-weight: 700;
+  font-size: 16px;
+  color: #fff5bf;
+}
+#speed {
+  font-size: 32px;
+  font-style: italic;
+}
+#race #tip {
+  background: #071f35dd;
+  font-size: 15px;
+  padding: 9px 20px;
+  border: 1px solid #ffffff4f;
+  border-radius: 30px;
+  white-space: nowrap;
+  max-width: 96%;
+}
+#race #tip.danger {
+  background: #872e20ec;
+  border-color: #ffd493;
+}
+#feedback {
+  font-size: clamp(18px, 2.25vw, 31px);
+  text-shadow:
+    0 2px 4px #001329,
+    0 1px 12px #001329;
+}
+#feedback.bad {
+  color: #ffd2b7;
+}
+#race #trick {
+  background: #fff2cfec;
+  color: #142f49;
+  box-shadow:
+    0 6px 26px #1a325b55,
+    0 0 0 6px #fff4;
+}
+#race #trick.air {
+  background: #a4e4fc;
+}
+#race #trick:active {
+  background: #ffbc6b;
+}
+#race #trickTip {
+  font-size: 11px;
+  margin-top: 2px;
+}
+@media (max-width: 700px) {
+  #race .timing {
+    top: calc(11px + env(safe-area-inset-top));
+    left: 12px;
+    min-width: 0;
+    grid-template-columns: auto auto;
+    padding: 7px 10px;
+    gap: 0 12px;
+    font-size: 11px;
+    border-radius: 12px;
+  }
+  #race .timing #score {
+    font-size: 20px;
+    grid-row: span 2;
+    align-self: center;
+  }
+  #race .skiActions {
+    top: calc(15px + env(safe-area-inset-top));
+    right: 12px;
+  }
+  #race .skiActions button {
+    padding: 6px 10px;
+    min-height: 36px;
+    font-size: 12px;
+  }
+  #race .skiActions button:first-child {
+    width: 36px;
+  }
+  .segment {
+    top: calc(70px + env(safe-area-inset-top));
+    width: calc(100% - 24px);
+    padding: 6px 14px 10px;
+    border-radius: 11px;
+  }
+  .segment > div:first-child {
+    font-size: 11px;
+  }
+  .length {
+    margin-top: 6px;
+    height: 3px;
+  }
+  #race #feedback {
+    top: 25%;
+    font-size: 16px;
+  }
+  .speedometer {
+    right: var(--pad);
+    bottom: calc(6% + 111px);
+  }
+  #race #tip {
+    bottom: 27%;
+    padding: 7px 13px;
+    font-size: 13px;
+    white-space: normal;
+  }
+  .chargebar {
+    bottom: 34%;
+  }
+  #panel:has(.slopeTabs) {
+    padding: 16px;
+  }
+  .slope b {
+    font-size: 13px;
+  }
+  .slope small,
+  .howTo {
+    font-size: 11px;
+  }
+  #panel .snowStart button {
+    font-size: 13px;
+  }
+}
+@media (max-height: 545px) {
+  #race #tip {
+    bottom: 4%;
+    max-width: 50%;
+    font-size: 12px;
+    white-space: normal;
+    line-height: 1.3;
+  }
+  #race .timing {
+    font-size: 11px;
+    min-width: 100px;
+  }
+  #race #feedback {
+    top: 32%;
+    font-size: 17px;
+  }
+  .speedometer {
+    bottom: 34%;
+  }
+  .chargebar {
+    bottom: 19%;
+  }
+}
+.airButtons {
+  display: flex;
+  position: absolute;
+  right: calc(var(--pad) + 108px);
+  bottom: calc(6% + 13px);
+  gap: 8px;
+}
+.airButtons button {
+  background: #0d2c48db;
+  color: #ffefcc;
+  border: 1px solid #ffefd494;
+  border-radius: 50%;
+  height: 64px;
+  width: 64px;
+  touch-action: none;
+  box-shadow: 0 4px 12px #07162440;
+  padding: 0;
+}
+.airButtons button:active {
+  transform: scale(0.91);
+  color: #15334a;
+  background: #ffde9f;
+}
+.airButtons b,
+.airButtons span {
+  display: block;
+  line-height: 1.35;
+  font-size: 16px;
+}
+.airButtons span {
+  font-size: 11px;
+}
+@media (max-width: 1190px), (max-height: 545px) {
+  .airButtons {
+    right: var(--pad);
+    bottom: calc(6% + 106px);
+    gap: 5px;
+  }
+  .speedometer {
+    right: calc(var(--pad) + 110px);
+    bottom: 7%;
+  }
+  #race #tip {
+    bottom: 7%;
+    max-width: 42%;
+    white-space: normal;
+  }
+}
+@media (max-width: 840px) {
+  .airButtons button {
+    width: 53px;
+    height: 53px;
+  }
+  #race #tip {
+    bottom: calc(6% + 177px);
+    max-width: 90%;
+    width: max-content;
+    white-space: normal;
+  }
+  .chargebar {
+    bottom: calc(6% + 220px);
+  }
+  .speedometer {
+    right: calc(var(--pad) + 103px);
+  }
+  #chain {
+    font-size: 12px;
+  }
+  #speed {
+    font-size: 25px;
+  }
+}
+@media (max-height: 545px) {
+  #race #tip {
+    bottom: 4%;
+    max-width: 40%;
+    font-size: 12px;
+  }
+  .airButtons {
+    bottom: calc(6% + 76px);
+  }
+  .airButtons button {
+    width: 50px;
+    height: 50px;
+  }
+  #race #trick {
+    width: 72px;
+    height: 72px;
+    font-size: 14px;
+  }
+  .speedometer {
+    right: calc(var(--pad) + 78px);
+    bottom: 5%;
+  }
+  .chargebar {
+    bottom: 19%;
+  }
+}
+@media (min-width: 1191px) {
+  #race #tip {
+    max-width: min(41vw, calc(100% - 2 * var(--pad) - 670px));
+    white-space: normal;
+    line-height: 1.35;
+  }
+}
+@media (max-width: 390px) and (min-height: 546px) {
+  #race #trick {
+    height: 74px;
+    width: 74px;
+    font-size: 15px;
+  }
+  .airButtons {
+    bottom: calc(6% + 88px);
+  }
+  .speedometer {
+    right: calc(var(--pad) + 84px);
+    font-size: 11px;
+  }
+  #speed {
+    font-size: 21px;
+  }
+  #chain {
+    font-size: 11px;
+  }
+  #race .timing {
+    gap: 0 6px;
+    padding: 6px 8px;
+  }
+  #race #score {
+    font-size: 17px;
+  }
+  #race #tip {
+    bottom: calc(6% + 150px);
+  }
+  .chargebar {
+    bottom: calc(6% + 204px);
+  }
+}
+@media (max-height: 545px) and (min-width: 545px) {
+  #race #tip {
+    max-width: calc(100% - 427px);
+    bottom: 5%;
+    padding: 6px 9px;
+  }
+  .chargebar {
+    bottom: 22%;
+  }
+}

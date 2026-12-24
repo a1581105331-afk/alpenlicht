@@ -1,0 +1,24 @@
+[Unit]
+Description=Alpenlicht village
+After=network.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+WorkingDirectory=/srv/alpenlicht
+ExecStart=/usr/bin/node /srv/alpenlicht/server.mjs
+Environment=NODE_ENV=production HOST=127.0.0.1 PORT=8787 DATA_DIR=/var/lib/alpenlicht
+EnvironmentFile=-/etc/alpenlicht.env
+StateDirectory=alpenlicht
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+Restart=on-failure
+RestartSec=4s
+TimeoutStopSec=20s
+
+[Install]
+WantedBy=multi-user.target

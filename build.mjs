@@ -1,0 +1,82 @@
+/** @file 从 src 构建浏览器资源和街道碰撞数据。请在项目根目录通过 npm run build 执行。 */
+import { build } from 'esbuild'
+import { gzipSync } from 'node:zlib'
+import { readFile, writeFile, mkdir, rm, copyFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+await rm('dist', { force: true, recursive: true })
+await mkdir('dist/assets', { recursive: true })
+/**
+ * 为 WebP 添加内容指纹。多个客户端可以长期缓存未变化的同名文件。
+ * @param {string} file 相对 src/assets 的文件名，不含 .webp 后缀。
+ * @returns {Promise<string>} 可写入浏览器入口的站内绝对路径。
+ * @throws {Error} 素材缺失或写入构建目录失败。
+ */
+async function asset(file) {
+  const bytes = await readFile('src/assets/' + file + '.webp')
+  const name =
+    'assets/' +
+    file.split('/').pop() +
+    '-' +
+    createHash('sha256').update(bytes).digest('hex').slice(0, 12) +
+    '.webp'
+  await writeFile('dist/' + name, bytes)
+  return '/' + name
+}
+const panoramas = await Promise.all(['spitz', 'tal', 'wald'].map((n) => asset('mountains/' + n)))
+const posters = await Promise.all(['lookout', 'bridge', 'rink'].map(asset))
+const res = await build({
+  entryPoints: ['src/main.js'],
+  outdir: 'dist/assets',
+  bundle: true,
+  minify: true,
+  format: 'esm',
+  splitting: true,
+  target: 'es2022',
+  loader: { '.wasm': 'binary' },
+  legalComments: 'inline',
+  entryNames: '[name]-[hash]',
+  chunkNames: '[name]-[hash]',
+  metafile: true,
+  define: { POSTERS: JSON.stringify(posters), PANORAMAS: JSON.stringify(panoramas) },
+})
+const keys = Object.keys(res.metafile.outputs)
+const js = keys.find((k) => k.includes('/main-') && k.endsWith('.js')),
+  css = keys.find((k) => k.endsWith('.css'))
+const html = (await readFile('src/index.html', 'utf8'))
+  .replace('SCRIPT_FILE', js.slice(4))
+  .replace('STYLE_FILE', css.slice(4))
+await writeFile('dist/index.html', html)
+await copyFile('node_modules/three/LICENSE', 'dist/THREE-LICENSE.txt')
+await copyFile('node_modules/@jsquash/webp/LICENSE', 'dist/JSQUASH-LICENSE.txt')
+await copyFile('node_modules/@jsquash/webp/codec/LICENSE.codec.md', 'dist/LIBWEBP-LICENSE.txt')
+for (const file of [...keys, 'dist/index.html']) {
+  const b = await readFile(file),
+    gz = gzipSync(b, { level: 9 })
+  await writeFile(file + '.gz', gz)
+  console.log(file, b.length, 'bytes, gzipped', gz.length)
+}
+/*
+ * 在构建机上执行一次街景生成。碰撞范围只依赖几何数据，画布在这里无需绘制纹理。
+ * 服务端读取同一批障碍物的矩形和朝向，即可判定雪球是否撞墙，无需加载 Three.js。
+ */
+const noop = () => {}
+const ctx = new Proxy(
+  {
+    createLinearGradient: () => ({ addColorStop: noop }),
+    createRadialGradient: () => ({ addColorStop: noop }),
+    getImageData: () => ({ data: [] }),
+  },
+  { get: (o, k) => o[k] ?? noop }
+)
+globalThis.document = { createElement: () => ({ getContext: () => ctx }) }
+const { makeWorld } = await import('./src/world/world.js')
+const streets = [0, 1, 2].map((t) => {
+  const world = makeWorld(t, () => false)
+  // 数组顺序与 snow-flight.js 的 clearLength 一致，依次为中心、半边长、朝向余弦和正弦。
+  const bounds = world.colliders.map(({ x, z, rx, rz, cs, sn }) =>
+    [x, z, rx, rz, cs, sn].map((v) => +v.toFixed(5))
+  )
+  world.dispose()
+  return bounds
+})
+await writeFile('dist/street-bounds.dat', JSON.stringify(streets))
