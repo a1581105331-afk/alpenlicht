@@ -17,6 +17,25 @@ const stageName = [
   tr('装头和帽子', 'Add head and hat', 'Kopf und Hut', 'Tête et chapeau', 'Testa e cappello'),
 ]
 const angle = (y) => Math.atan2(Math.sin(y), Math.cos(y))
+const seenHints = new Set()
+
+/**
+ * 各镇和输入方式共用同一份雪球教学记录。
+ * @param {'aim'|'miss'} kind 瞄准操作或投空提醒。
+ * @returns {boolean} 仅首次触发该提示时返回 true。
+ */
+function firstHint(kind) {
+  if (seenHints.has(kind)) return false
+  seenHints.add(kind)
+  try {
+    const key = 'alpen.snowHint.v1.' + kind
+    if (localStorage.getItem(key) === '1') return false
+    localStorage.setItem(key, '1')
+  } catch {
+    // 禁用站点存储或配额已满时，内存记录仍能跨换镇和重连生效。
+  }
+  return true
+}
 
 /**
  * 为当前镇创建玩雪控制器。客户端预览弹道，实际命中、库存和雪人状态以服务端为准。
@@ -241,7 +260,7 @@ export function snowPlay({
                   'Il pupazzo si è sgretolato!'
                 )
           )
-      } else if (e.from === id)
+      } else if (e.from === id && firstHint('miss'))
         feedback(
           tr(
             '没打中 · 朝向目标再试试',
@@ -294,7 +313,7 @@ export function snowPlay({
   }
   // 按服务端的检测顺序先截断墙后的弹道，再找最先相交的目标。
   function preview(cam, control, dot, shoulder) {
-    const { pitch, keys } = control,
+    const { pitch } = control,
       { x, z, yaw } = pose(),
       dx = -Math.sin(yaw),
       dz = -Math.cos(yaw)
@@ -350,7 +369,13 @@ export function snowPlay({
           )
         : title + '  ·  ' + end.toFixed(1) + tr(' 米', ' m', ' m', ' m', ' m')
     if ($('snowRange').textContent !== text) $('snowRange').textContent = text
-    const tip = keys
+    sight.classList.toggle('locked', !!hit && !mark.hidden)
+  }
+  function showAimHint(keys) {
+    const hint = $('snowHint')
+    hint.hidden = !firstHint('aim')
+    if (hint.hidden) return
+    hint.textContent = keys
       ? tr(
           '鼠标或方向键瞄准　松开投出　Esc 取消',
           'Mouse or arrows to aim · Release to throw · Esc to cancel',
@@ -365,8 +390,6 @@ export function snowPlay({
           'Glisse pour viser · Relâche pour lancer',
           'Trascina per mirare · Rilascia per lanciare'
         )
-    if ($('snowHint').textContent !== tip) $('snowHint').textContent = tip
-    sight.classList.toggle('locked', !!hit && !mark.hidden)
   }
   // 客户端倒计时可能先结束。仅在服务端提示尚未到时且任务仍有效时短暂重试。
   async function finish(job) {
@@ -583,6 +606,8 @@ export function snowPlay({
       control = null
       if (work) cancel()
     }
+    // 仅在准星刚出现时判断一次，让首次长按的整段瞄准过程都能看到说明。
+    if (control && sight.hidden) showAimHint(control.keys)
     sight.hidden = !control
     foot.classList.toggle('aiming', !!control)
     for (const [key, until] of slow) if (now >= until) slow.delete(key)

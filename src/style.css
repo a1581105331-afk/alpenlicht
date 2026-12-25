@@ -160,11 +160,14 @@ nav,
 .glass span {
   margin-left: 7px;
 }
-#overlook {
+#villageDock {
   position: absolute;
   bottom: calc(6% + env(safe-area-inset-bottom));
   left: var(--pad);
   right: var(--pad);
+  pointer-events: none;
+}
+#overlook {
   justify-content: space-between;
   align-items: flex-end;
   gap: 20px;

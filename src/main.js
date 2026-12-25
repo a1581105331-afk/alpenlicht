@@ -25,6 +25,7 @@ import { walk } from './world/walk.js'
 import { ownLook } from './world/closet.js'
 import { mountMusic } from './music.js'
 import './entrance.css'
+import './village-chat.css'
 const $ = (s) => document.getElementById(s)
 const terrain = $('world'),
   room = $('room'),
@@ -62,12 +63,13 @@ let flat = false,
   ready = false
 localizeEntry(() => ({ town, walking: terrain.classList.contains('walking') }))
 const resume = resumeLanguage()
+const active = () => !busy && !panel.open && room.hidden && $('winter').hidden
 const chatBox = villageChat({
+  available: () => ready && active() && !terrain.classList.contains('racing'),
   current: () => ({ town, name: profiles[town][0] }),
   stop: () => engine?.stop(),
   send: (text) => link.chat(text),
 })
-const active = () => !chatBox.open() && !busy && !panel.open && room.hidden && $('winter').hidden
 function notify(text) {
   clearTimeout(timer)
   $('notify').hidden = false

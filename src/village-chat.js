@@ -1,90 +1,111 @@
-/** @file 全镇公共聊天。只在收到服务器回显后展示发言，所有玩家文字都通过 textContent 写入。 */
+/** @file 同镇公共聊天。只展示服务器回显，玩家文字始终以 textContent 写入。 */
 import { locale } from './i18n.js'
 import { tr } from './locales/entry.js'
 import { nickname } from './world/visitors.js'
 
 /**
- * 在入口和步行界面提供同一个公共频道。室内、小游戏和观景时仍接收消息。
- * @param {{current: Function, stop: Function, send: Function}} hooks 当前镇、停止移动和提交消息的接口。
+ * 保持街景实时渲染，只在编辑消息时接管键盘。小屋和活动有各自的输入方式。
+ * @param {Object} hooks 入口提供的可用状态、当前镇、停止移动和发送接口。
  * @returns {Object} 供实时连接调用的换镇、历史和广播回调。
  */
-export function villageChat({ current, stop, send }) {
-  const trigger = document.getElementById('openChat')
-  const badge = document.getElementById('unreadChat')
-  const dialog = document.createElement('dialog')
-  dialog.id = 'townChat'
-  dialog.setAttribute('aria-labelledby', 'chatTitle')
-  dialog.innerHTML = `
-   <header><div><h2 id="chatTitle"></h2><span id="chatStatus"></span></div>
-     <button type="button" aria-label="${tr('关闭')}">×</button></header>
-   <p class="chatScope">${tr('全镇在线玩家都能看到消息，请勿透露隐私。')}</p>
-   <div id="chatHistory" role="log" aria-live="polite" aria-label="${tr('同镇聊天')}" tabindex="0"></div>
-   <p id="chatEmpty">${tr('还没有消息，和大家打声招呼吧。')}</p>
-   <p class="chatError" role="status"></p>
-   <form>
-     <input type="text" maxlength="240" id="chatText" autocomplete="off" placeholder="${tr('公开发言')}" aria-label="${tr('公开发言')}" dir="auto" required>
-     <button class="ivory" disabled>${tr('发送')}</button>
-   </form>
-   <footer><span>${tr('全镇公开 · 无私聊')}</span><span id="chatCount">0 / 120</span></footer>`
-  document.body.append(dialog)
-  const preview = document.createElement('button')
-  preview.type = 'button'
-  preview.id = 'chatPreview'
-  preview.hidden = true
-  document.body.append(preview)
-  const get = (sel) => dialog.querySelector(sel)
-  const log = get('#chatHistory'),
+export function villageChat({ available, current, stop, send }) {
+  const box = document.getElementById('townChat')
+  const get = (selector) => box.querySelector(selector)
+  const trigger = get('#openChat'),
+    log = get('#chatHistory'),
+    badge = get('#unreadChat'),
+    form = get('form'),
     input = get('input'),
     error = get('.chatError'),
     submit = get('form button')
+  input.placeholder = tr('公开发言')
+  input.title = tr('全镇在线玩家都能看到消息，请勿透露隐私。')
   const format = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' })
+  const seen = new Set()
   let town,
     me,
-    timer,
+    tabbing = true,
+    following = true,
     pending = false,
     unread = 0,
     generation = 0,
     composing = false
-  const seen = new Set()
-  const update = () => {
+
+  function update() {
     const count = [...input.value].length
     submit.disabled = !me || pending || count > 120 || !input.value.trim()
     get('#chatCount').textContent = count + ' / 120'
-    get('#chatStatus').textContent = me ? tr('已连接') + ' · ' + nickname(me) : tr('正在连接')
-    get('#chatEmpty').hidden = !!log.childElementCount
-    get('#chatTitle').textContent = current().name + ' · ' + tr('同镇聊天')
-    badge.textContent = unread ? String(unread) : ''
-    badge.hidden = !unread
-    trigger.title = tr('同镇聊天')
-    trigger.setAttribute('aria-label', tr('同镇聊天') + (unread ? ' · ' + tr('新消息') + ' ' + unread : ''))
   }
-  function show() {
-    if (dialog.open || document.querySelector('dialog[open]')) return
-    stop()
-    unread = 0
-    preview.hidden = true
-    update()
-    dialog.showModal()
+  function latest() {
+    following = true
     log.scrollTop = log.scrollHeight
-    input.focus({ preventScroll: true })
+    unread = 0
+    badge.hidden = true
   }
+  // 上翻历史时不抢滚动位置。收起输入框或从活动返回时，有新消息才需要跟随到底部。
+  log.addEventListener('scroll', () => {
+    following = log.scrollHeight - log.clientHeight - log.scrollTop < 8
+    if (following && unread) latest()
+  })
+  new ResizeObserver(() => {
+    if (following) latest()
+  }).observe(log)
+  badge.addEventListener('click', latest)
+
+  // 软键盘弹出时布局视口可能不变，用可见高度将输入框留在键盘上方。
+  const viewport = window.visualViewport
+  function fitKeyboard() {
+    if (form.hidden || !viewport) return
+    const covered = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)
+    box.style.setProperty('--keyboard', covered + 'px')
+    box.style.setProperty('--visible-height', viewport.height + 'px')
+  }
+  viewport?.addEventListener('resize', fitKeyboard)
+  viewport?.addEventListener('scroll', fitKeyboard)
+
+  function edit(open) {
+    if (open === !form.hidden || (open && !available())) return
+    form.hidden = !open
+    box.classList.toggle('editing', open)
+    trigger.setAttribute('aria-expanded', String(open))
+    trigger.setAttribute('aria-label', open ? tr('关闭') : tr('同镇聊天'))
+    if (open) {
+      stop()
+      fitKeyboard()
+      input.focus({ preventScroll: true })
+    } else {
+      composing = false
+      if (box.contains(document.activeElement)) document.activeElement.blur()
+    }
+  }
+
   function connection(id) {
     me = id
     if (town !== current().town) {
       town = current().town
       generation++
-      pending = false
-      unread = 0
-      input.value = error.textContent = ''
       preview.hidden = true
+      pending = false
+      input.value = error.textContent = ''
       log.replaceChildren()
       seen.clear()
-      if (dialog.open) dialog.close()
+      latest()
+      edit(false)
     }
+    const status = me ? tr('已连接') + ' · ' + nickname(me) : tr('正在连接')
+    trigger.title = current().name + ' · ' + status
+    get('#chatStatus').textContent = me ? '' : status
+    box.setAttribute('aria-label', current().name + ' · ' + tr('同镇聊天'))
     update()
   }
-  function append(message, replay = false) {
-    const { from, at, text } = message
+
+  // 比赛和室内界面占用左下角，短暂预览仍可见，回到街道后可在原处翻阅完整记录。
+  const preview = document.createElement('div')
+  preview.id = 'chatPreview'
+  preview.hidden = true
+  document.body.append(preview)
+  let timer
+  function append({ from, at, text }, replay = false) {
     const key = from + '-' + at
     if (seen.has(key)) return
     const mine = me === from
@@ -93,14 +114,12 @@ export function villageChat({ current, stop, send }) {
     if (mine) row.className = 'own'
     const sender = document.createElement('b'),
       time = document.createElement('time'),
-      body = document.createElement('p')
+      body = document.createElement('bdi')
     sender.textContent = mine ? tr('我') : nickname(from)
     time.dateTime = new Date(at).toISOString()
     time.textContent = format.format(at)
     body.textContent = text
-    body.dir = 'auto'
-    row.append(sender, time, body)
-    const follow = mine || log.scrollTop + log.clientHeight >= log.scrollHeight - 32
+    row.append(time, sender, body)
     const after = [...log.children].find((el) => el.querySelector('time').dateTime > time.dateTime)
     log.insertBefore(row, after || null)
     seen.add(key)
@@ -108,30 +127,78 @@ export function villageChat({ current, stop, send }) {
       seen.delete(log.firstElementChild.dataset.message)
       log.firstElementChild.remove()
     }
-    if (follow) log.scrollTop = log.scrollHeight
-    if (!mine && !replay && !dialog.open) {
+    if (following || mine) latest()
+    else if (!replay) {
       unread = Math.min(60, unread + 1)
-      preview.textContent = nickname(from) + '　' + text
+      badge.textContent = '↓ ' + tr('新消息') + ' ' + unread
+      badge.hidden = false
+    }
+    if (!mine && !replay && !box.getClientRects().length) {
+      preview.textContent = sender.textContent + '　' + text
       preview.hidden = false
       clearTimeout(timer)
       timer = setTimeout(() => {
         preview.hidden = true
       }, 4500)
     }
-    update()
   }
-  trigger.addEventListener('click', show)
-  preview.addEventListener('click', show)
-  get('header button').onclick = () => dialog.close()
-  dialog.addEventListener('click', (e) => {
-    const b = dialog.getBoundingClientRect()
-    if (
-      e.target === dialog &&
-      (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom)
-    )
-      dialog.close()
+
+  trigger.addEventListener('click', () => edit(form.hidden))
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      tabbing = false
+      if (!box.contains(e.target)) edit(false)
+    },
+    true
+  )
+  box.addEventListener('focusout', (e) => {
+    if (e.relatedTarget && !box.contains(e.relatedTarget)) edit(false)
   })
-  for (const key of ['keydown', 'keyup']) dialog.addEventListener(key, (e) => e.stopPropagation())
+  // 键盘 Tab 选中的按钮保留原生回车操作。鼠标刚点过的街头按钮不再截获回车。
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.key === 'Tab') tabbing = true
+    },
+    true
+  )
+  document.addEventListener('keydown', (e) => {
+    if (
+      e.key !== 'Enter' ||
+      e.repeat ||
+      e.defaultPrevented ||
+      e.isComposing ||
+      e.keyCode === 229 ||
+      e.ctrlKey ||
+      e.altKey ||
+      e.metaKey ||
+      e.shiftKey ||
+      !available() ||
+      e.target.isContentEditable ||
+      e.target.closest('input, textarea, select, a, dialog') ||
+      (tabbing && e.target.closest('button'))
+    )
+      return
+    e.preventDefault()
+    edit(true)
+  })
+  box.addEventListener('keydown', (e) => {
+    e.stopPropagation()
+    if (composing || e.isComposing || e.keyCode === 229) return
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      if (form.hidden) e.target.blur()
+      else edit(false)
+    } else if (e.key === 'Enter' && (e.target === input || e.target === log)) {
+      e.preventDefault()
+      if (e.repeat) return
+      if (e.target === log) edit(true)
+      else if (!input.value.trim()) edit(false)
+      else if (!submit.disabled) form.requestSubmit()
+    }
+  })
+  box.addEventListener('keyup', (e) => e.stopPropagation())
   input.addEventListener('compositionstart', () => {
     composing = true
   })
@@ -142,7 +209,7 @@ export function villageChat({ current, stop, send }) {
     error.textContent = [...input.value].length > 120 ? tr('消息最多 120 个字') : ''
     update()
   })
-  get('form').addEventListener('submit', async (e) => {
+  form.addEventListener('submit', async (e) => {
     e.preventDefault()
     if (composing || submit.disabled) return
     const origin = generation,
@@ -152,20 +219,21 @@ export function villageChat({ current, stop, send }) {
     update()
     try {
       await send(draft.trim())
-      if (origin === generation && draft === input.value) input.value = ''
+      if (origin === generation && draft === input.value) {
+        input.value = ''
+        edit(false)
+      }
     } catch (e) {
       if (origin === generation) error.textContent = e.message
     } finally {
       if (origin === generation) {
         pending = false
         update()
-        if (dialog.open) input.focus({ preventScroll: true })
       }
     }
   })
   return {
     connection,
-    open: () => dialog.open,
     history: (list) => list.forEach((m) => append(m, true)),
     receive: (m) => append(m),
   }

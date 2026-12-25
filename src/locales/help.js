@@ -57,11 +57,11 @@ export function gameHelp() {
       'Trova gli altri nell’elenco dei viaggiatori. Prepara un dolce nella tua baita e avvicinati entro 5 m per regalarlo. Gli altri non ti vedono più quando lasci la strada o entri in una baita.'
     ),
     t(
-      '在入口或街上点对话气泡，打开当前小镇的公共聊天。消息对同镇所有在线旅人可见，不支持私聊。',
-      'Tap the speech bubble at the entrance or in the street to open the village chat. Everyone online in this village can read the messages. There are no private chats.',
-      'Tippe am Eingang oder auf der Straße auf die Sprechblase für den Dorfchat. Alle, die in diesem Dorf online sind, können mitlesen. Private Chats gibt es nicht.',
-      'À l’entrée ou dans la rue, touche la bulle pour ouvrir le chat du village. Tous les visiteurs en ligne dans ce village voient tes messages. Il n’y a pas de messages privés.',
-      'All’ingresso o in strada tocca il fumetto per aprire la chat pubblica del paese. Tutti i presenti online nello stesso paese vedono i messaggi. Non ci sono chat private.'
+      '左下角可以翻看同镇聊天。按回车或点聊天栏开始输入，再按回车或点「发送」发给全镇。按 Esc 收起输入框。所有同镇在线旅人都能看到，不支持私聊。',
+      'Scroll through village chat at the bottom left. Press Enter or tap the chat bar to type. Press Enter again or tap Send to post. Esc closes the input. Everyone online in this village can read the messages. There are no private chats.',
+      'Unten links kannst du im Dorfchat scrollen. Drücke die Eingabetaste oder tippe auf den Chat, um zu schreiben. Drücke erneut die Eingabetaste oder tippe auf Senden. Esc schließt das Eingabefeld. Alle im Dorf können mitlesen. Es gibt keine privaten Nachrichten.',
+      'Fais défiler les messages en bas à gauche. Appuie sur Entrée ou touche la discussion pour écrire, puis sur Entrée ou Envoyer pour publier. Échap ferme la saisie. Tout le village peut lire tes messages. Il n’y a pas de messages privés.',
+      'Scorri la chat in basso a sinistra. Premi Invio o tocca la chat per scrivere. Premi di nuovo Invio o tocca Invia per pubblicare. Esc chiude il campo di testo. Tutti i presenti nel paese leggono i messaggi. Non ci sono chat private.'
     ),
     t(
       '可以点「挑小屋」对比六栋住宅的外观和室内样板，也可以点「入住」由系统随机分房。30 分钟内保存点灯。房间和留言对来访者可见。下次用同一浏览器会自动回家。换设备或清除浏览器数据前，请先点左上方的「钥匙」备份。',

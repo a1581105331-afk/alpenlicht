@@ -1,0 +1,281 @@
+/* 同镇聊天与入口标题一起定位。街道里避开摇杆、投雪球和进门操作。 */
+#world.walking #villageDock {
+  bottom: calc(5% + 129px + env(safe-area-inset-bottom));
+}
+#world.racing #villageDock,
+body:has(#room:not([hidden])) #townChat {
+  display: none;
+}
+#townChat {
+  --chat-height: clamp(60px, 13dvh, 108px);
+  width: min(310px, 100%);
+  pointer-events: auto;
+  user-select: text;
+  color: #fffaf0;
+  font-size: 13px;
+  line-height: 1.45;
+  border-radius: 16px;
+  border: 1px solid #fff1cf38;
+  background: linear-gradient(120deg, #081d34aa, #091f3591);
+  backdrop-filter: blur(9px);
+  box-shadow: 0 3px 14px #06182b24;
+  text-shadow: 0 1px 3px #081527b3;
+}
+#world:not(.walking) #townChat {
+  margin-bottom: 16px;
+}
+#world #townChat:has(#chatHistory:empty):not(.editing) {
+  width: fit-content;
+  border-radius: 24px;
+}
+#openChat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 38px;
+  padding: 7px 12px;
+  color: #ffebbf;
+  border-radius: inherit;
+  font-weight: 650;
+  text-shadow: inherit;
+}
+#openChat svg {
+  width: 18px;
+  height: 18px;
+}
+#chatStatus {
+  font-size: 11px;
+}
+#openChat kbd {
+  font: 500 11px/18px system-ui;
+  padding: 0 6px;
+  border: 1px solid #fff4d455;
+  border-radius: 6px;
+  color: #fffaee;
+}
+#openChat :is(kbd, .chatClose) {
+  margin-left: auto;
+}
+#openChat .chatClose {
+  font: 22px/1 system-ui;
+}
+#openChat[aria-expanded='false'] .chatClose,
+#openChat[aria-expanded='true'] kbd,
+#chatHistory:empty {
+  display: none;
+}
+#chatHistory {
+  max-height: var(--chat-height);
+  padding: 0 11px;
+  margin-bottom: 10px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: #ffedcb70 transparent;
+  overflow-wrap: anywhere;
+}
+#chatHistory article {
+  line-height: 20px;
+}
+#chatHistory time {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: #e1ebfa;
+  margin-right: 7px;
+}
+#chatHistory b {
+  margin-right: 7px;
+  color: #ffdb97;
+}
+#chatHistory .own b {
+  color: #95f4d2;
+}
+#unreadChat {
+  display: block;
+  margin: 0 auto 8px;
+  border-radius: 14px;
+  font-size: 12px;
+  color: #17283a;
+  background: #ffe6b3;
+  padding: 4px 12px;
+}
+#townChat.editing {
+  --chat-height: min(26dvh, 232px);
+  width: min(362px, 100%);
+  background-color: #091d32c2;
+  border-color: #ffe3a77a;
+}
+#chatComposer {
+  padding: 0 10px 9px;
+}
+.chatField,
+.chatFooter {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+#chatText {
+  color: #fff9ee;
+  background-color: #000b1d6b;
+  border: 1px solid #fff5dc47;
+  border-radius: 10px;
+  padding: 8px 10px;
+  min-width: 0;
+  font: 16px/22px system-ui;
+  flex: 1;
+}
+#chatText::placeholder {
+  color: #c0cddd;
+}
+#chatText:focus {
+  outline: 1px solid #ffdb98;
+}
+.chatField button {
+  background: #ffe5b2;
+  color: #12263e;
+  font-weight: 650;
+  height: 40px;
+  padding-inline: 14px;
+  border-radius: 10px;
+}
+.chatFooter {
+  color: #c9d7e6;
+  font-size: 11px;
+  margin: 7px 2px 0;
+}
+#chatCount {
+  white-space: nowrap;
+}
+.chatError {
+  color: #ffbfaa;
+}
+#chatPreview {
+  display: none;
+  position: fixed;
+  z-index: 70;
+  left: 4%;
+  bottom: calc(21% + env(safe-area-inset-bottom));
+  max-width: min(360px, 80vw);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  border-radius: 15px;
+  padding: 8px 12px;
+  background: #081e35b3;
+  color: #fff9e8;
+  font-size: 13px;
+  pointer-events: none;
+}
+#world:is(.in-winter, .racing) ~ #chatPreview,
+#room:not([hidden]) ~ #chatPreview {
+  display: block;
+}
+@media (pointer: coarse) {
+  #openChat kbd {
+    display: none;
+  }
+  #openChat {
+    min-height: 42px;
+  }
+}
+@media (min-width: 711px) and (max-width: 950px) {
+  #world.walking #townChat:not(.editing) {
+    width: min(290px, 34vw);
+  }
+}
+@media (max-width: 710px) {
+  #world.walking #villageDock {
+    bottom: calc(5% + 164px + env(safe-area-inset-bottom));
+  }
+  #world.walking:has(#near:not([hidden])) #villageDock {
+    bottom: calc(5% + 217px + env(safe-area-inset-bottom));
+  }
+  #world #townChat:not(.editing) {
+    --chat-height: 60px;
+    font-size: 12px;
+    width: min(306px, 86vw);
+  }
+}
+@media (max-height: 545px) {
+  #world.walking #villageDock {
+    bottom: calc(5% + 122px + env(safe-area-inset-bottom));
+  }
+  #townChat {
+    --chat-height: 40px;
+  }
+  #world:not(.walking) #townChat {
+    margin-bottom: 6px;
+  }
+  #openChat {
+    min-height: 32px;
+    padding-block: 5px;
+  }
+}
+@media (max-width: 710px) and (max-height: 545px) {
+  #world.walking #villageDock {
+    bottom: 153px;
+  }
+  #world.walking:has(#near:not([hidden])) #villageDock {
+    bottom: 170px;
+  }
+  /* 矮横屏给右侧动作区留位置，点气泡即可展开全部文字。 */
+  #world #townChat:not(.editing):has(article) {
+    display: flex;
+    align-items: center;
+    width: min(308px, 80vw);
+  }
+  #townChat:not(.editing):has(article) #openChat {
+    width: auto;
+    gap: 0;
+    font-size: 0;
+  }
+  #townChat:not(.editing):has(article) :is(kbd, time, #chatStatus) {
+    display: none;
+  }
+  #townChat:not(.editing) #chatHistory {
+    max-height: 20px;
+    margin: 0;
+    padding-left: 0;
+  }
+  #townChat:not(.editing) article {
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+  #unreadChat {
+    flex: none;
+    margin: 0 4px;
+  }
+}
+@media (min-width: 500px) and (max-width: 720px) and (max-height: 445px) {
+  #world:not(.walking) #overlook {
+    display: flex;
+  }
+  #world #name {
+    font-size: 32px;
+  }
+  #overlook .village-actions {
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+  }
+  #overlook .village-actions button {
+    width: 100%;
+    min-height: 40px;
+  }
+}
+@media (max-width: 710px), (max-height: 545px), (pointer: coarse) {
+  #world:has(#chatComposer:not([hidden])) #villageDock {
+    z-index: 5;
+  }
+  #townChat.editing {
+    position: fixed;
+    left: max(12px, env(safe-area-inset-left));
+    bottom: calc(10px + env(safe-area-inset-bottom) + var(--keyboard, 0px));
+    width: min(362px, 100vw - 24px);
+    --chat-height: min(185px, 24dvh, var(--visible-height, 100dvh) - 165px);
+  }
+}

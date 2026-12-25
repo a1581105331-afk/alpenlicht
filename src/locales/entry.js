@@ -461,6 +461,7 @@ export const tr = messages([
   ['语言', 'Language', 'Sprache', 'Langue', 'Lingua'],
   ['瑞士阿尔卑斯山', 'Swiss Alps', 'Schweizer Alpen', 'Alpes suisses', 'Alpi svizzere'],
   ['钥匙', 'Key', 'Schlüssel', 'Clé', 'Chiave'],
+  ['Enter ↵', 'Enter ↵', 'Enter ↵', 'Enter ↵', 'Entrée ↵', 'Invio ↵'],
   ['同镇聊天', 'Village chat', 'Dorfchat', 'Discussion', 'Chat del paese'],
   [
     '全镇在线玩家都能看到消息，请勿透露隐私。',
