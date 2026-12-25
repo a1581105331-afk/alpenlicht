@@ -1,0 +1,23 @@
+name: 提出建议
+description: 分享新玩法、交互改进或开发部署建议。
+body:
+  - type: markdown
+    attributes:
+      value: |
+        建议和附件会公开。请勿包含小屋钥匙、Cookie、私人照片、玩家信息或服务器凭据。
+        如果涉及安全漏洞，请按 [安全报告指南](https://github.com/a1581105331-afk/alpenlicht/blob/main/SECURITY.md) 私下报告。
+  - type: textarea
+    id: context
+    attributes:
+      label: 你想解决什么问题？
+      placeholder: 例如，和朋友约好在雪峰镇见面，却很难说清自己在哪条街。
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 你希望怎样改进？
+      description: 描述具体操作和你希望看到的结果。
+      placeholder: 例如，在地图上长按路口可以生成一个临时集合点，朋友打开后能看到路线。
+    validations:
+      required: true

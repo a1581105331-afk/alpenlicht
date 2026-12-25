@@ -4,11 +4,17 @@
 
 [代码导读](docs/ARCHITECTURE.md) · [协作开发](CONTRIBUTING.md) · [玩家指南](docs/PLAY.md) · [Linux 部署与备份](DEPLOY.md) · [雪山素材说明](MOUNTAINS.md)
 
+| 雪峰镇 | 霞谷镇 | 松岭镇 |
+| :---: | :---: | :---: |
+| ![雪峰下的钟楼和缆车](src/assets/lookout.webp) | ![晚霞中的河道与石桥](src/assets/bridge.webp) | ![灯光下的露天冰场](src/assets/rink.webp) |
+
 ## 本地运行
 
-安装 Node.js 24 或 22.13 及以上的 22.x 版本。仓库已包含构建好的 `dist/`，运行游戏无需安装 npm 依赖。在项目根目录执行以下命令。
+安装 Node.js 24 或 22.13 及以上的 22.x 版本。仓库已包含构建好的 `dist/`，运行游戏无需安装 npm 依赖。已经下载项目的用户可直接在项目根目录执行最后一行。
 
 ```sh
+git clone https://github.com/a1581105331-afk/alpenlicht.git
+cd alpenlicht
 node server.mjs
 ```
 
@@ -21,6 +27,10 @@ node server.mjs
 3. 用另一款浏览器或无痕窗口进入同一镇，试试串门和送礼。街头按 B 合作堆雪人，长按空格瞄准雪球。按 G 点亮呲呲花。同镇街上同时有至少三支亮着，就能一起看烟花。
 
 **已保存的照片、贺卡和留言对访客可见。** 同一站点通过 Cookie 记住住户。换设备、清理站点数据或切换域名前，请先[备份小屋钥匙](docs/PLAY.md#钥匙与隐私)。不要分享钥匙。
+
+## 参与项目
+
+欢迎[反馈问题或建议](https://github.com/a1581105331-afk/alpenlicht/issues/new/choose)，也可以 [Fork 仓库](https://github.com/a1581105331-afk/alpenlicht/fork)并提交 Pull Request。参与前请阅读[贡献指南](CONTRIBUTING.md)和[行为准则](CODE_OF_CONDUCT.md)。发现安全漏洞时，请按[安全政策](SECURITY.md)私下报告。
 
 ## 开发与测试
 
@@ -76,3 +86,7 @@ node server.mjs
 ## 场景参考
 
 建筑与街巷参考了[采尔马特老村](https://zermatt.swiss/en/p/viewpoint-old-part-of-the-village-01tVj000005DpoLIAS)和[格里门茨](https://www.myswitzerland.com/en-ch/destinations/grimentz/)，雪峰、山谷和缆车参考了[格林德尔瓦尔德](https://www.myswitzerland.com/en-ch/destinations/grindelwald/)和[文根](https://www.myswitzerland.com/en-ch/destinations/wengen/)。三维建筑、近景地形和房间插画由代码绘制。远处雪山采用内置图像生成工具制作的全景素材，[素材说明](MOUNTAINS.md)记录了文件名和提示词。
+
+## 许可证
+
+项目使用 [MIT 许可证](LICENSE)。复制或分发本项目或其实质性部分时，请保留版权和许可声明。随构建产物提供的 [Three.js](dist/THREE-LICENSE.txt)、[@jsquash/webp](dist/JSQUASH-LICENSE.txt) 和 [libwebp](dist/LIBWEBP-LICENSE.txt) 各自沿用原许可。部署和分发时，请保留 `dist/` 中的所有许可文件。

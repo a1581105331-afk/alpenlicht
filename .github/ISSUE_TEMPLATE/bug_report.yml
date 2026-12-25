@@ -1,0 +1,33 @@
+name: 报告问题
+description: 反馈游戏、构建或部署中遇到的异常。
+body:
+  - type: markdown
+    attributes:
+      value: |
+        这里的内容会公开。请隐去小屋钥匙、Cookie、私人照片、玩家信息和服务器凭据。
+        如果发现安全漏洞，请按 [安全报告指南](https://github.com/a1581105331-afk/alpenlicht/blob/main/SECURITY.md) 私下报告。
+  - type: textarea
+    id: steps
+    attributes:
+      label: 怎样重现问题？
+      description: 请按顺序描述操作。多人互动问题请注明所在小镇、参与人数和各自的操作。
+      placeholder: |
+        1. 两位玩家进入雪峰镇，走到钟楼前。
+        2. 一人按 B 开始堆雪人，另一人……
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: 你期望看到什么？实际发生了什么？
+      description: 可以附上已隐去敏感信息的截图或简短报错。
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 运行环境
+      description: 游玩时请写设备、系统和浏览器版本。构建或部署时请写系统和 Node.js 版本。
+      placeholder: 例如 iPhone 15，iOS 18，Safari 18
+    validations:
+      required: true

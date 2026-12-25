@@ -19,5 +19,15 @@
     "esbuild": "0.25.9",
     "prettier": "3.5.3",
     "three": "0.160.0"
+  },
+  "description": "雪岭之夜 · 多人圣诞小镇网页游戏，使用 Three.js、Node.js 和 SQLite。",
+  "license": "MIT",
+  "homepage": "https://github.com/a1581105331-afk/alpenlicht#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/a1581105331-afk/alpenlicht.git"
+  },
+  "bugs": {
+    "url": "https://github.com/a1581105331-afk/alpenlicht/issues"
   }
 }

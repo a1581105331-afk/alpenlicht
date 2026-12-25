@@ -46,6 +46,8 @@ const html = (await readFile('src/index.html', 'utf8'))
   .replace('SCRIPT_FILE', js.slice(4))
   .replace('STYLE_FILE', css.slice(4))
 await writeFile('dist/index.html', html)
+// 部署包只需携带 dist 目录中的静态文件，因此项目和第三方许可一并复制到这里。
+await copyFile('LICENSE', 'dist/LICENSE.txt')
 await copyFile('node_modules/three/LICENSE', 'dist/THREE-LICENSE.txt')
 await copyFile('node_modules/@jsquash/webp/LICENSE', 'dist/JSQUASH-LICENSE.txt')
 await copyFile('node_modules/@jsquash/webp/codec/LICENSE.codec.md', 'dist/LIBWEBP-LICENSE.txt')

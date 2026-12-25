@@ -1,15 +1,30 @@
 # 参与雪岭之夜开发
 
-用自己的 GitHub 账号接受仓库邀请，从仓库的 **Code** 菜单复制克隆地址。使用自己的 Git 凭据，切勿共享账号、访问令牌、SSH 私钥或服务器密码。日常开发可以全部在本机完成。
+欢迎提交问题、改进文档和贡献代码。任何人都可以通过 Fork 和 Pull Request（PR）参与，无需仓库邀请。请遵守[行为准则](CODE_OF_CONDUCT.md)。
 
-## 从一个分支开始
+- 报告问题或讨论新玩法前，先搜索[已有 Issues](https://github.com/a1581105331-afk/alpenlicht/issues)。较大的改动建议先讨论方案。
+- 如发现安全漏洞，请按[安全政策](SECURITY.md)私下报告，避免在公开的 Issue、分支或 PR 中披露细节。
+- 提交前请确认你有权按项目的 [MIT 许可](LICENSE)分享原创贡献。引入第三方代码或素材时，在 PR 中注明来源和许可，保留相关版权声明。
 
-安装 Node.js 24 或 22.13 及以上的 22.x 版本。首次参与时，在终端运行 `git clone <仓库地址>`，将占位符替换为复制的地址，再进入项目目录。下面演示如何创建相机修复分支，分支名可按实际任务调整。
+## 首次参与
+
+安装 Git 和 Node.js 24 或 22.13 及以上的 22.x 版本。将[项目 Fork 到自己的账号](https://github.com/a1581105331-afk/alpenlicht/fork)，保留仓库名 `alpenlicht`。将下面的 `YOUR-USERNAME` 换成你的 GitHub 用户名。
 
 ```sh
-git switch main
-git pull --ff-only
-git switch -c fix/camera-drag
+git clone https://github.com/YOUR-USERNAME/alpenlicht.git
+cd alpenlicht
+git remote add upstream https://github.com/a1581105331-afk/alpenlicht.git
+```
+
+`origin` 指向你的 Fork，`upstream` 指向原仓库。用 `git remote -v` 可以核对地址。推送时使用自己的 Git 凭据，切勿共享账号、访问令牌、SSH 私钥或服务器密码。
+
+## 开始一项改动
+
+确认当前工作区干净后，从原仓库最新的 `main` 新建分支。下面以修复相机拖动为例，每项改动请使用独立的分支名。
+
+```sh
+git fetch upstream
+git switch --no-track -c fix/camera-drag upstream/main
 npm ci
 npm start
 ```
@@ -57,8 +72,11 @@ npm start
 ## 发起 Pull Request
 
 1. 用 `git status --short` 和 `git diff` 查看改动。用 `git add` 选取本次源码、测试与文档。如构建结果有变化，运行 `git add -A -- dist/`，把新文件和旧文件的删除一起提交。直接修改 `dist/` 会在下次构建时被覆盖。
-2. 用 `git diff --cached --stat` 和 `git diff --cached --check` 核对暂存内容。排除 `data/`、SQLite 文件、玩家照片和钥匙、`.env`、凭据、日志、备份、压缩包及 `node_modules/`。
+2. 用 `git diff --cached --stat` 和 `git diff --cached --check` 核对暂存内容。排除 `data/`、SQLite 文件、玩家照片和小屋钥匙、`.env`、凭据、日志、备份、部署压缩包及 `node_modules/`。保留构建生成的 `dist/` 内的 `.gz` 文件。
 3. 运行 `git commit -m "修复街道相机拖动方向"`，将示例描述换成本次改动，再运行 `git push -u origin HEAD`。
-4. 在 GitHub 上从自己的分支向 `main` 发起 Pull Request，说明改动目的、验证步骤和结果。界面改动可附不含玩家信息的截图。收到反馈后继续提交到同一分支，PR 会自动更新。
+4. 在 GitHub 上打开你的 Fork，点击 **Compare & pull request**。确认目标是 `a1581105331-afk/alpenlicht` 的 `main`，来源是你的改动分支。按模板说明改动目的、验证步骤和结果。界面改动可附不含玩家信息的截图。
+5. 收到反馈后，在同一分支继续提交并运行 `git push`。已有的 PR 会自动更新。
+
+面向 `main` 的 PR 会通过 GitHub Actions 运行 `npm run check`。首次贡献可能需要等待维护者批准运行。可以在 PR 的 **Checks** 页查看结果。
 
 多人同时改动前端时，优先合并源码并解决冲突，再运行 `npm run check` 生成统一的构建结果。更多信息见[项目首页](README.md)和[玩家指南](docs/PLAY.md)。
