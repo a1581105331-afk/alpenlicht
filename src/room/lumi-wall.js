@@ -7,6 +7,18 @@
  * @returns {string} 适配 760 × 442 画布的 SVG 片段，渐变 ID 按楼栋和主题区分。
  */
 export function drawWall(theme, building = 0) {
+  const { defs, tools } = brushes(theme)
+  const { b, g } = tools
+  const scene = [observatory, grandHotel, springs, glasshouse, lookout, bakehouse][building]
+  return (defs + scene(tools) + b(0, 0, 760, 442, g('corner'))).replaceAll('luw', 'luw' + building + theme)
+}
+
+/**
+ * 准备一套主题的配色、渐变和绘图函数，供平面内景和 3D 房间的贴图共用。
+ * @param {number} theme 配色主题编号 0 至 5。
+ * @returns {{defs:string,tools:Object}} 需要放在图形之前的定义，以及绘图函数与颜色。
+ */
+export function brushes(theme) {
   const [sky, timber, rug, weft, light, cream] = [
     [
       ['#182344', '#31577a', '#ce9e99', '#ffdfae'],
@@ -229,12 +241,12 @@ export function drawWall(theme, building = 0) {
     ref,
     tile,
     sky,
+    timber,
     rug,
     weft,
     cream,
   }
-  const scene = [observatory, grandHotel, springs, glasshouse, lookout, bakehouse][building]
-  return (s + scene(tools) + b(0, 0, 760, 442, g('corner'))).replaceAll('luw', 'luw' + building + theme)
+  return { defs: s, tools }
 }
 
 // 观星屋的星图嵌在窗台上，避免与前景摆件共用定位。
@@ -762,7 +774,7 @@ function glasshouse({
 }
 
 // 不同海拔的窗景共用山谷轮廓，以地平线高度区分视角。
-function valley({ b, e, g, l, many, milk, p, ref }, horizon) {
+export function valley({ b, e, g, l, many, milk, p, ref }, horizon) {
   const moon = horizon === 1 ? 141 : horizon === 2 ? 336 : 480
   return (
     b(0, 0, 760, 305, g('sky')) +

@@ -10,6 +10,7 @@ import './choice.css'
 import './activities/winter.css'
 import { lodgeNotes } from './atlas/atlas-points.js'
 import './room/room.css'
+import './room/stroll.css'
 import { districts } from './world/districts.js'
 import { walk } from './world/walk.js'
 import { mountMusic } from './music.js'
@@ -447,10 +448,11 @@ function showError(text) {
  * 延迟加载室内编辑器。关门时若收到保存结果，再把亮灯状态同步给街景。
  * @param {number} id 当前镇内的房号。
  * @param {object} [initial] 首次入住时可直接使用的空房摘要，省略时读取室内详情。
+ * @param {boolean} [flat] 是否直接打开平面小屋，不先进入 3D 房间。
  * @returns {Promise<void>} 编辑器或访客视图完成初始化。
  * @throws {Error} 房间不可访问，或编辑器资源未能加载。
  */
-async function open(id, initial) {
+async function open(id, initial, flat) {
   const owned = state.me?.home === town && state.me.room === id
   const data = initial || (await api('/api/room/' + town + '/' + id))
   const { openRoom } = await import('./room/room.js')
@@ -464,6 +466,8 @@ async function open(id, initial) {
     owned,
     api,
     notify,
+    id: engine?.whoami(),
+    flat,
     close(next) {
       room.hidden = true
       terrain.inert = false
@@ -516,7 +520,7 @@ async function dispatch(value) {
     case 'bake':
       if (state.me?.lit) {
         selectTown(state.me.home)
-        await open(state.me.room)
+        await open(state.me.room, undefined, true)
         room.querySelector('[data-do="bakery"]')?.click()
       }
       break

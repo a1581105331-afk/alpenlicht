@@ -1,4 +1,4 @@
-/** @file 街道和观景台共用的视角换算。 */
+/** @file 街道、观景台和小屋共用的视角换算。 */
 
 /**
  * 把从按下位置累计的屏幕纵向位移转换为相机俯仰角。
@@ -12,6 +12,9 @@ export function dragPitch(startPitch, deltaY, overview) {
   const pitch = startPitch - deltaY * 0.0037
   return overview ? Math.max(-0.61, Math.min(0.28, pitch)) : Math.max(-1.08, Math.min(1.12, pitch))
 }
+
+/** 镜头离角色不足这个长度（米）时会贴进帽子里，此时按第一人称显示。 */
+export const BODY = 0.75
 
 const mix = (a, b, k) => a + (b - a) * k
 const EYE = 1.68,
@@ -56,18 +59,19 @@ export function chaseCamera() {
    * @param {number} input.lift 视线俯仰角，单位为弧度，正值表示抬头。
    * @param {boolean} input.third 是否选择第三人称。
    * @param {boolean} input.aiming 是否正在瞄准雪球。
+   * @param {number} [input.far=4.2] 第三人称时镜头退出的长度，单位为米。
    * @param {function(number,number,number):boolean} input.free 查询某点能否放镜头。
    * @param {number} input.dt 距上一帧的秒数，传入 Infinity 时直接到位。
    * @returns {Object} 镜头姿态，下次调用会改写同一对象。
    */
   function frame(input) {
-    const { yaw, third, aiming, free, dt } = input
+    const { yaw, third, aiming, far = 4.2, free, dt } = input
     if (!third && !reach) {
       aim = 0
       return place(0, input)
     }
     aim += (Number(aiming) - aim) * (1 - Math.exp(-9 * dt))
-    const goal = third ? mix(4.2, 2.7, aim) : 0
+    const goal = third ? mix(far, 2.7, aim) : 0
     // 沿路径逐段检查镜头四周，遇到第一处遮挡就停在它前面。
     const clear = (s) => {
       const { x, y, z } = place(s, input),

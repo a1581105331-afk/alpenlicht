@@ -98,3 +98,9 @@ test('switching views is continuous and ends exactly in first person', () => {
 test('a figure with no room behind falls back to first person', () => {
   assert.equal(settled({ free: () => false }).reach, 0)
 })
+
+test('indoors the camera follows from a shorter distance', () => {
+  const indoors = settled({ far: 3.2 })
+  assert.ok(Math.abs(indoors.reach - 3.2) < 0.01)
+  assert.ok(indoors.reach < settled({}).reach)
+})

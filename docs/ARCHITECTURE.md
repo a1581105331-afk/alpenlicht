@@ -11,6 +11,7 @@
 | 谁决定空房、预留时间和亮灯状态 | [server/store.mjs](../server/store.mjs) | `assign`、`publish`、`towns` |
 | 另一位玩家怎样看到变化 | [src/live.js](../src/live.js) | `connect`、`report` |
 | 街景怎样跟着变化 | [src/world/walk.js](../src/world/walk.js) | `regenerate`、`relight`、`render` |
+| 同一份布置怎样变成 3D 房间 | [src/room/room3d.js](../src/room/room3d.js) | `openStroll`、`arrange`、`walkRoom` |
 | 如何进入七桥护灯和月光冰壶 | [src/activities/winter.js](../src/activities/winter.js) | `openWinter`、`prepare`、`frame`、`close` |
 
 浏览器负责界面、Three.js 场景和输入。Node.js 在同一端口提供页面和 API，使用 SQLite 保存重启后仍要保留的内容。
@@ -65,6 +66,20 @@ flowchart LR
 
 **为什么有两种身份？** 住户由 Cookie 识别，街头的旅人由连接令牌识别。同一浏览器的两个标签页可以操作同一间房，却有各自的街头位置。测试两户人家时请使用隔离的浏览器会话。
 
+## 3D 小屋怎样显示同一份布置
+
+存档格式只有一种，坐标始终是平面图上的百分比。[room.js](../src/room/room.js) 读取存档后，已点亮的小屋直接进入 3D 房间，「布置小屋」和「走进 3D 房间」在两种画面之间切换。未保存的改动也能先走进去看看。服务端和保存接口不需要知道 3D 房间的存在。
+
+| 模块 | 职责 |
+| --- | --- |
+| [stroll.js](../src/room/stroll.js) | 搭起界面并按需加载 3D 模块。模块加载失败、无法创建 WebGL 或画面中断时回到平面小屋，并在本次访问中默认使用平面 |
+| [room-space.js](../src/room/room-space.js) | 只做换算。`arrange()` 把 `wallItems` 中的摆件贴在后墙，其余放在地上，画在家具上的小物跟着那件家具。`roomPaths()` 找出能走的地方，`blockedWalls()` 判断哪面墙挡住镜头 |
+| [room-shell.js](../src/room/room-shell.js) | 后墙沿用 `drawWall()` 的插画，侧墙、门墙、天花板和地面按楼栋与主题补画 |
+| [room-cards.js](../src/room/room-cards.js) | 把摆件的 SVG 和照片画成贴图，做成有厚度的立牌，并处理旋转、翻转、变淡和点选 |
+| [room3d.js](../src/room/room3d.js) | 输入、镜头和渲染。角色来自 [visitors.js](../src/world/visitors.js)，跟随镜头来自 [camera.js](../src/world/camera.js)，都与街上共用。离开房间时释放渲染器和贴图 |
+
+街上和屋内共用 [view.js](../src/world/view.js) 记住的视角。只改摆放规则时，可先运行 `node --test test/room-space.test.mjs`。
+
 ## 两个小镇挑战怎样运行
 
 街头按钮、地图地标和雪人「铃铛」共用 `data-go="explore"`。[main.js](../src/main.js) 的 `dispatch()` 根据镇号按需加载 [winter.js](../src/activities/winter.js) 和对应玩法。雪峰镇的热可可、挑战首页的「只去桥边放河灯」「只去冰场滑冰」仍走 [walk.js](../src/world/walk.js) 的 `explore()`。
@@ -93,7 +108,7 @@ flowchart LR
 | 调整上下拖动方向 | [camera.js](../src/world/camera.js) 的 `dragPitch` | 屏幕向下为正，相机抬头为正。[相机测试](../test/camera.test.mjs) 覆盖三个镇的观景台和街道 |
 | 调整第三人称镜头 | [camera.js](../src/world/camera.js) 的 `chaseCamera` | [solids.js](../src/world/solids.js) 把建筑和树木压成占用格，镜头据此避让。新增网格要进入 [world.js](../src/world/world.js) 的 `solids()`，再用 [避让测试](../test/solids.test.mjs) 检查三个镇 |
 | 改变楼的位置 | [districts.js](../src/world/districts.js) 的 `houses` | [门口和寻路](../src/world/paths.js)、[地图](../src/atlas/atlas-art.js) 和 [路径测试](../test/paths.test.mjs) |
-| 新增摆件 | [lumi-objects.js](../src/room/lumi-objects.js) 的 `makeOrnaments` | [布局约束](../src/room/room-layout.js)、服务端 `IDS` 允许列表、[保存测试](../test/server.test.mjs) |
+| 新增摆件 | [lumi-objects.js](../src/room/lumi-objects.js) 的 `makeOrnaments` | [布局约束](../src/room/room-layout.js)、挂在墙上时加入同一文件的 `wallItems`、服务端 `IDS` 允许列表、[保存测试](../test/server.test.mjs) |
 | 改滑雪得分 | [ski.js](../src/shared/ski.js) 的 `createRace` | 浏览器提交按键记录，服务端 [scores.mjs](../server/scores.mjs) 用 `replay()` 重演。用 [滑雪测试](../test/ski.test.mjs) 检查两端结果 |
 | 修改多人事件 | [presence.mjs](../server/presence.mjs) 和 [live.js](../src/live.js) | 新旧客户端的兼容性、断线重连和 [多人测试](../test/presence.test.mjs) |
 

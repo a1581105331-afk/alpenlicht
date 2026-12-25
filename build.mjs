@@ -54,8 +54,8 @@ const res = await build({
   },
 })
 const keys = Object.keys(res.metafile.outputs)
-const js = keys.find((k) => k.includes('/main-') && k.endsWith('.js')),
-  css = keys.find((k) => k.endsWith('.css'))
+// 按需加载的模块也会产出样式文件，次序随模块数量变化，因此按入口名称查找。
+const [js, css] = ['.js', '.css'].map((ext) => keys.find((k) => k.includes('/main-') && k.endsWith(ext)))
 const html = (await readFile('src/index.html', 'utf8'))
   .replaceAll('SHARE_ORIGIN/', () => shareOrigin + '/')
   .replaceAll('SHARE_FILE', cover.slice(1))

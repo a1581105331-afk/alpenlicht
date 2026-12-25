@@ -63,6 +63,28 @@ export function limit(p) {
   return p
 }
 
+/**
+ * 挂在墙上的摆件编号。新摆放时放在画面上方，3D 房间里贴在后墙，其余摆件落在地上。
+ * @type {Set<string>}
+ */
+export const wallItems = new Set([
+  'card',
+  'photo',
+  'sticker',
+  'star',
+  'wreath',
+  'stocking',
+  'clock',
+  'bell',
+  'moon',
+  'cloud',
+  'snowflake',
+  'scarf',
+  'hanging',
+  'mittens',
+  'fairy',
+])
+
 const pack = (name, theme, objects) => ({
   name,
   theme,

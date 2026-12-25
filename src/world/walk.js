@@ -16,23 +16,13 @@ import { makeWorld, canvasMap } from './world.js'
 import { districts } from './districts.js'
 import { festival } from '../activities/events.js'
 import { doorAt, navigatorFor } from './paths.js'
-import { chaseCamera, dragPitch } from './camera.js'
+import { chaseCamera, dragPitch, BODY } from './camera.js'
+import { thirdPerson, chooseView } from './view.js'
 import { solidsFor } from './solids.js'
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const nearAngle = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
-// 镜头离角色不足这个长度（米）时会贴进帽子里，此时按第一人称显示。
-const BODY = 0.75
-const VIEW_KEY = 'alpenlicht-view'
 // 滑冰进度 0 至 1 换算成 8 字路线的参数角，起步和收尾较慢。
 const skateAngle = (skate) => 2 * Math.PI * (skate - Math.sin(2 * Math.PI * skate) * 0.105)
-// 浏览器禁用本地存储时，视角选择只在当前页面有效。
-function savedView() {
-  try {
-    return localStorage.getItem(VIEW_KEY) === 'third'
-  } catch {
-    return false
-  }
-}
 function batchLights(group) {
   const centers = [],
     dims = [],
@@ -187,7 +177,7 @@ export function walk({
     lastT = 0,
     time = 0,
     res = 1.4
-  let third = savedView(),
+  let third = thirdPerson(),
     chase = chaseCamera(),
     solids = null,
     settle = true,
@@ -410,13 +400,8 @@ export function walk({
   function switchView() {
     if (race || sky) return
     if (fly !== null) enter(true)
-    third = !third
+    third = chooseView(!third)
     if (reduce) settle = true
-    try {
-      localStorage.setItem(VIEW_KEY, third ? 'third' : 'first')
-    } catch {
-      // 无法保存时仍切换本次视角。
-    }
     paintView()
   }
   // 供人物模块绘制自己。镜头贴近眼睛时返回空值，避免看到帽子内侧。
@@ -1086,6 +1071,12 @@ export function walk({
       elapsed = 0
       frames = 0
     }
+    // 在小屋里也能更换视角，回到街上时按最新的选择显示。
+    if (!lastT && third !== thirdPerson()) {
+      third = !third
+      settle = true
+      paintView()
+    }
     const dt = lastT ? Math.min(challenge ? 0.2 : race ? 0.12 : 0.055, diff / 1000) : 1 / 60
     lastT = ms
     if (challenge) {
@@ -1148,6 +1139,7 @@ export function walk({
     startRace,
     endRace,
     showChallenge,
+    whoami: () => identity,
     portraits(list) {
       for (const [index, canvas, yaw] of list) portrait(renderer, w, index, canvas, yaw)
       renderer.render(w.scene, cam)

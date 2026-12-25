@@ -12,8 +12,10 @@ import {
   furnish,
   limit,
   footprint,
+  wallItems,
 } from './room-layout.js'
 import { openBakery, treatArt } from './treats.js'
+import { openStroll, canStroll } from './stroll.js'
 
 const gold = '#ffe793',
   ice = '#fff7e9'
@@ -67,23 +69,6 @@ const label = (id) => catalog.get(id)?.name || special[id]
 const valid = (i, n) => Number.isInteger(i) && i >= 0 && i < n
 
 const categories = [...new Set(items.map((item) => item.cat))]
-const wallItems = new Set([
-  'card',
-  'photo',
-  'sticker',
-  'star',
-  'wreath',
-  'stocking',
-  'clock',
-  'bell',
-  'moon',
-  'cloud',
-  'snowflake',
-  'scarf',
-  'hanging',
-  'mittens',
-  'fairy',
-])
 const q = (s = '') =>
   String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
 const slice = (s, n) =>
@@ -104,11 +89,13 @@ function checkedPic(src) {
     /^data:image\/webp;base64,[a-zA-Z0-9+/]+={0,2}$/.test(src)
   )
 }
-function picture(p) {
+function picture(p, empty) {
   const snow = `<path d="M6 5H136V94H6Z" fill="#36517a"/>${dot(103, 25, 12, '#fff0b6')}<path d="M5 80L45 32L65 51L82 38L138 84V95H5" fill="#8ea8c6"/><path d="M8 76L46 33L64 51L47 43L42 52L36 49Z" fill="#f2f1e5"/><path d="M6 76Q64 47 136 78V94H6Z" fill="#edf5ff"/>${seq(9, (i) => `<path d="M${14 + 14 * i} ${49 + Math.sin(i * 3.5) * 14}l-10 24h20Z" fill="#225447"/>`)}${seq(13, (i) => dot(12 + seed(i) * 117, 10 + seed(i + 50) * 42, 1.4, ice))}${rect(58, 62, 29, 20, '#93573e')}<path d="M51 62L72 46L95 62Z" fill="#af2e2c"/>${rect(63, 67, 6, 8, gold)}${rect(77, 67, 6, 8, gold)}`
-  const inside = checkedPic(p.src)
-    ? `<image x="7" y="7" width="128" height="86" preserveAspectRatio="xMidYMid slice" href="${p.src}"/>`
-    : snow
+  const inside = empty
+    ? ''
+    : checkedPic(p.src)
+      ? `<image x="7" y="7" width="128" height="86" preserveAspectRatio="xMidYMid slice" href="${p.src}"/>`
+      : snow
   return `<svg viewBox="0 0 142 100" aria-hidden="true">${inside}${line('M4 4H138V96H4Z', '#743719', 8)}${line('M4 4H138V96H4Z', '#f1b769', 4)}${line('M8 8H134V92H8Z', '#fff1c3', 3)}</svg>`
 }
 function pieceArt(p) {
@@ -123,6 +110,18 @@ function pieceArt(p) {
       ? `<img alt="" draggable="false" style="width:100%;height:100%;object-fit:contain" src="${p.src}">`
       : `<svg viewBox="0 0 100 100">${rect(0, 0, 100, 100, '#ffe6bd', 8)}${line('M19 52L41 31L64 52M41 31V79M57 75H85M71 61V89', '#aa5531', 5)}</svg>`
   return '<svg viewBox="0 0 100 100" aria-hidden="true">' + ornament(p) + '</svg>'
+}
+// 供 3D 小屋绘制的摆件。照片与插画分开传，相框只留边框。
+function standee(p) {
+  const base = { ...p, hung: wallItems.has(p.id) }
+  if (!checkedPic(p.src)) return { ...base, art: pieceArt(p) }
+  return p.id === 'photo'
+    ? {
+        ...base,
+        art: picture(p, true),
+        shot: { src: p.src, cover: true, box: [7 / 142, 0.07, 128 / 142, 0.86] },
+      }
+    : { ...base, shot: { src: p.src, cover: false, box: [0, 0, 1, 1] } }
 }
 function pos(p) {
   const { width, height } = footprint(p)
@@ -217,9 +216,11 @@ async function webp(file) {
  * @param {Function} options.close 退出时向小镇回传更新后的状态。
  * @param {Function} options.notify 展示操作提示。
  * @param {Function} [options.onTreats] 用户制作点心后更新礼袋。
+ * @param {string} [options.id] 玩家的临时旅人标识，3D 小屋按它选择与街上相同的外套颜色。
+ * @param {boolean} [options.flat] 是否先打开平面小屋，例如直接去烘焙台时。
  * @returns {void}
  */
-export function openRoom({ container, room, owned, api, close, notify, onTreats }) {
+export function openRoom({ container, room, owned, api, close, notify, onTreats, id = '0a', flat }) {
   const previous = document.activeElement
   const lit = room.lit ?? Array.isArray(room.objects)
   const building = buildingOf(room.room),
@@ -242,6 +243,7 @@ export function openRoom({ container, room, owned, api, close, notify, onTreats 
      ${owned ? '<div class="tools"></div>' : ''}
    </div>
    <div class="r-aside">
+    ${btn(`<span aria-hidden="true">${icon('M5 21V4.5L14 3v18M14 5h5v16M2.5 21h19M10.5 11.5v2')}</span><span><strong>走进 3D 房间</strong><small>${owned ? '用现在的布置走一走' : '在邻居家里走一走'}</small></span><b aria-hidden="true">›</b>`, 'walk', 'bake-entry walk-entry')}
     ${owned ? btn(`<span aria-hidden="true">${treatArt({ gift: 0 })}</span><span><strong>圣诞烘焙台</strong><small>${lit ? '做一份点心，送给邻居' : '先保存并点亮小屋，再回来做点心'}</small></span><b aria-hidden="true">›</b>`, 'bakery', 'bake-entry') : ''}
     ${owned ? '<div class="tray"></div><input type="file" hidden accept="image/jpeg,image/png,image/webp,image/avif,image/gif">' : ''}
     <div class="r-board">
@@ -302,6 +304,7 @@ export function openRoom({ container, room, owned, api, close, notify, onTreats 
     busy = false,
     dirty = false
   const undo = []
+  let endWalk = null
   const tell = (msg) => notify(msg)
   const photoCount = () => data.objects.filter((p) => !!p.src).length
   function snapshot() {
@@ -311,14 +314,33 @@ export function openRoom({ container, room, owned, api, close, notify, onTreats 
   }
   function exit(state) {
     if (root.parentNode !== container) return
+    endWalk?.()
     container.replaceChildren()
     close(state)
     previous?.focus?.({ preventScroll: true })
   }
   function askLeave() {
     if (!owned || !dirty) return exit()
+    endWalk?.()
     el('.r-cancel').hidden = false
     el('[data-do=stay]').focus()
+  }
+  // 未保存的布置也能走进去看，离开 3D 房间后继续编辑。
+  function stroll() {
+    endWalk = openStroll({
+      root,
+      title: q(room.name),
+      owned,
+      pieces: data.objects.map(standee),
+      theme: data.theme,
+      building,
+      id,
+      notify,
+      onLeave() {
+        endWalk = null
+        el('[data-do="walk"]').focus({ preventScroll: true })
+      },
+    })
   }
   function notes(rows = []) {
     el('.r-notes').innerHTML = rows.length
@@ -539,6 +561,7 @@ export function openRoom({ container, room, owned, api, close, notify, onTreats 
     }
     if (action === 'leave') return exit()
     el('.r-cancel').hidden = true
+    if (action === 'walk') return endWalk ? endWalk() : stroll()
     if (action === 'reply' && !owned) {
       const input = el('.reply'),
         text = slice(input.value.trim(), 42)
@@ -835,6 +858,8 @@ export function openRoom({ container, room, owned, api, close, notify, onTreats 
   notes(room.notes || [])
   redraw()
   el('.r-back').focus({ preventScroll: true })
+  // 首次入住要先布置和点灯，因此从平面小屋开始。
+  if (lit && !flat && canStroll()) stroll()
 }
 
 /**

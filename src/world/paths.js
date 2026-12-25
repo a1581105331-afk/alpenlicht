@@ -16,12 +16,13 @@ export function doorAt(i, town = 0) {
 }
 
 /**
- * 为当前镇建立一次静态碰撞索引。切换小镇或替换建筑后需重建。
+ * 为当前镇建立一次静态碰撞索引。切换小镇或替换建筑后需重建。小屋室内也用它寻路，只是可走范围不同。
  *
  * @param {Object[]} objects 含中心、半宽、半深及旋转正余弦的障碍物列表。
+ * @param {function(number,number):boolean} [inside=districtBounds] 判断 x、z 是否在可走范围内，默认为街区边界。
  * @returns {{open: Function, clear: Function, route: Function}} 可行走点、直线通行与求路接口。route 不可达时返回空数组。
  */
-export function navigatorFor(objects) {
+export function navigatorFor(objects, inside = districtBounds) {
   // 每个固定障碍只需登记一次。移动时仅检查所在网格内的候选障碍。
   const cells = new Map(),
     key = (x, z) => Math.floor(x / 4) + 64 * Math.floor(z / 4)
@@ -35,7 +36,7 @@ export function navigatorFor(objects) {
       }
   }
   const open = (x, z) => {
-    if (!districtBounds(x, z)) return false
+    if (!inside(x, z)) return false
     const local = cells.get(key(x, z))
     if (!local) return true
     for (const o of local) {
