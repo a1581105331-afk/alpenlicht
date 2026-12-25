@@ -6,7 +6,9 @@ const { sin, cos, PI, abs, max, min, exp } = Math
 const { smoothstep } = T.MathUtils
 const haze = new T.Color(0x456589)
 const moon = new T.Color(0x8eb9da)
-const snow = new T.Color(0x5b799f)
+const snow = new T.Color(0x7291b5)
+const rock = new T.Color(0x182a40)
+const edgeIce = new T.Color(0x1b3048)
 const amber = new T.Color(0xe5a363)
 
 // 三个冰湖错开分布。沿湖公路的弯道半径大于岸线，过石滩时也保持连续。
@@ -25,7 +27,7 @@ function section(v) {
 function conifers(trees) {
   const forest = new T.InstancedMesh(
     spruce(T, 325, 1),
-    new T.MeshLambertMaterial({ color: 0x7c98b5 }),
+    new T.MeshLambertMaterial({ vertexColors: true, color: 0xc2d7ee }),
     trees.length
   )
   const pose = new T.Object3D()
@@ -51,6 +53,7 @@ export function createEngadin(stop) {
   const xyz = [],
     rgb = [],
     indices = [],
+    slopes = [],
     trees = []
   let seed = 83529
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
@@ -130,7 +133,7 @@ export function createEngadin(stop) {
           .set(0x365e88)
           .lerp(haze, 0.4 * dusk)
           .lerp(moon, 0.14 + dusk * 0.14 + exp(-dx * dx * 3.2) * ripple * 0.64)
-          .lerp(new T.Color(0x203753), smoothstep(shore, -0.48, 0.03) * 0.84)
+          .lerp(edgeIce, smoothstep(shore, -0.41, 0.03) * 0.93)
         light = 0.86 + random() * 0.16
       } else {
         const patch = 0.22 + 0.14 * sin(x * 5.87 + v) + 0.24 * random() + 0.11 * cos(v * 7.4 - x * 1.21)
@@ -138,7 +141,10 @@ export function createEngadin(stop) {
           .set(0x162d46)
           .lerp(haze, 0.28 * dusk)
           .lerp(snow, min(0.96, max(0, patch + 0.37 * ridge)))
-        light = 0.73 + 0.26 * fold + 0.17 * random()
+        // 林脊上的破雪和岸脚的暗边保留湖盆轮廓，陡坡向下过渡到裸岩。
+        const ledge = smoothstep(shore, 0.08, 0.36) * smoothstep(ridge + fold, 0.54, 1.8)
+        tint.lerp(rock, 0.88 * smoothstep(drop, 0.12, 1.6) + 0.1 * ledge)
+        light = (0.73 + 0.26 * fold + 0.17 * random()) * (0.64 + 0.36 * bank)
       }
       if (k <= 2 && valley > 0.8) {
         const glow = exp(-0.5 * nearLamp * nearLamp - 0.34 * (j - 1) ** 2)
@@ -151,7 +157,9 @@ export function createEngadin(stop) {
         if (trees.every((p) => (x - p.x) ** 2 + (z - p.z) ** 2 > (h + p.h) ** 2 * 0.026))
           trees.push({ x, y: height, z, h, yaw: random() * PI * 2 })
       }
-      row.push(point(x, height, v, tint, light))
+      const vertex = point(x, height, v, tint, light)
+      if (k > 2 && shore >= 0.04) slopes.push(vertex)
+      row.push(vertex)
     }
     if (previous) for (let j = 1; j < row.length; j++) quad(previous[j - 1], previous[j], row[j], row[j - 1])
     previous = row
@@ -160,6 +168,17 @@ export function createEngadin(stop) {
   geometry.setAttribute('position', new T.Float32BufferAttribute(xyz, 3))
   geometry.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
   geometry.setIndex(indices)
+  // 顶点法线只用于烘焙月光。跳过灯路与冰面，避免远岸像一整块平滑的蓝色幕布。
+  geometry.computeVertexNormals()
+  const { normal, color } = geometry.attributes
+  const direction = new T.Vector3(0.26, 0.62, -0.74).normalize()
+  const n = new T.Vector3()
+  for (const i of slopes) {
+    const strength = 0.53 + 0.95 * max(0, n.fromBufferAttribute(normal, i).dot(direction))
+    dye.fromBufferAttribute(color, i).multiplyScalar(strength)
+    color.setXYZ(i, dye.r, dye.g, dye.b)
+  }
+  geometry.deleteAttribute('normal')
   group.add(
     new T.Mesh(geometry, new T.MeshBasicMaterial({ side: T.DoubleSide, vertexColors: true })),
     conifers(trees)

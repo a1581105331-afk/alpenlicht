@@ -17,8 +17,8 @@ function stone(town) {
      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
    }`,
     uniforms: {
-      snow: { value: new T.Color([0x97b2e5, 0xe3c0cc, 0x87a8ce][town]) },
-      rock: { value: new T.Color([0x18263c, 0x3c3847, 0x101f31][town]) },
+      snow: { value: new T.Color([0x97b2e5, 0xc4bed1, 0x87a8ce][town]) },
+      rock: { value: new T.Color([0x18263c, 0x302e40, 0x101f31][town]) },
       crest: { value: new T.Color([0xe6b8ac, 0xffc28d, 0xb4d9f1][town]) },
     },
     fragmentShader: `varying vec3 p;
@@ -110,7 +110,9 @@ export function createSpurs(town) {
     const fold = sin(0.082 * f) + 0.58 * cos(0.38 * f) + 0.31 * sin(0.73 * f + t) + 0.22 * cos(2.38 * f)
     const rake = sin(0.23 * z + 13 * t) * 0.73 + sin(1.68 * z + 6 * t) * 0.45
     const slope = abs(t)
-    const mass = high * (town === 1 ? 0.78 : 0.934) + 3.6 * fold + 1.42 * rake
+    // 瀑布一侧的支脊朝谷口降低，让出峭壁下方的林线。
+    const scale = town === 1 ? 0.62 + 0.16 * ramp(z, -120, -52) : 0.934
+    const mass = high * scale + 3.6 * fold + 1.42 * rake
     const y = mass * (1 - Math.pow(slope, 0.96)) + fold * 5.2 * sin(slope * Math.PI) - slope * 9
     return [-213 + 93 * t + fold * (2 + 4 * slope) + 8 * cos(0.053 * z), y, z + 5 * t + rake]
   })

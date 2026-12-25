@@ -266,10 +266,20 @@ test('rendered ramps, narrow bridges, gaps and the simulation agree spatially', 
     const w = makeWorld(t, () => false),
       c = course(t)
     const camera = downhillCamera(w, true)
+    const treeline = w.scene.getObjectByName('Upper treeline')
+    const townAir = w.scene.fog.clone()
+    assert.ok(treeline.visible)
+    assert.ok(w.scene.getObjectByName('Forested foothills 0').material.fog)
+    assert.ok(townAir.isFogExp2)
+    // 山顶望向最远排的旅店，约 210 米处应保留七成以上的窗灯反差。
+    const contrast = Math.exp(-((210 * townAir.density) ** 2))
+    assert.ok(contrast > 0.7 && contrast < 0.95)
     assert.ok(!w.scene.children.some((o) => o.name.startsWith('Downhill ')))
     const state = createRace(t).step(0)
     const frame = camera.frame(state, c, dt, false)
     assert.ok(frame.every(Number.isFinite))
+    assert.ok(!treeline.visible)
+    assert.ok(w.scene.fog.density >= 0.0075)
     const parts = w.scene.children.filter((o) => o.name.startsWith('Downhill '))
     const sources = [
       ...parts,
@@ -297,6 +307,9 @@ test('rendered ramps, narrow bridges, gaps and the simulation agree spatially', 
       assert.ok(!ground(b.begin + 7, 6).length)
     }
     camera.clear()
+    assert.ok(treeline.visible)
+    assert.equal(w.scene.fog.density, townAir.density)
+    assert.ok(w.scene.fog.color.equals(townAir.color))
     assert.ok(parts.every((o) => !o.visible))
     assert.equal(w.panorama.rotation.y, 0)
     w.dispose()

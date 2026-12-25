@@ -15,6 +15,9 @@ export function addPeaks(T, scene, town, source) {
   const horizon = new T.Group()
   horizon.name = 'Winter skyline'
   scene.add(horizon)
+  // 全景跟随相机，其网格半径只为避免裁切。用谷口的实际景深匹配山脚与林带，
+  // 留出山巅和天空；异步加载期间即便玩家进入雪场，也保持原镇的光色。
+  const air = scene.fog?.clone()
   let image
   function mount(im) {
     const canvas = document.createElement('canvas')
@@ -22,6 +25,28 @@ export function addPeaks(T, scene, town, source) {
     const h = (canvas.height = Math.round((w * im.height) / im.width))
     const c = canvas.getContext('2d')
     c.drawImage(im, 0, 0, w, h)
+    const [arc, height, offset, yaw] = [
+      [2.31, 0.775, 0.752, -0.125],
+      [1.95, 0.646, 0.615, 0.14],
+      [2.15, 0.72, 0.705, 0.045],
+    ][town]
+    if (air?.isFogExp2) {
+      const valley = 1 - Math.exp(-((air.density * 230) ** 2))
+      const mist = c.createLinearGradient(0, (offset - 0.28 / height) * h, 0, offset * h)
+      const tint = air.color.getHexString()
+      for (const [u, factor] of [
+        [0, 0],
+        [0.58, 0.35],
+        [1, 1],
+      ]) {
+        const alpha = Math.round(255 * valley * factor)
+          .toString(16)
+          .padStart(2, '0')
+        mist.addColorStop(u, '#' + tint + alpha)
+      }
+      c.fillStyle = mist
+      c.fillRect(0, 0, w, h)
+    }
     // 用透明渐变把全景接缝藏在两侧山脊上方的天空中。
     c.globalCompositeOperation = 'destination-in'
     const fade = (a, b, stops) => {
@@ -38,11 +63,6 @@ export function addPeaks(T, scene, town, source) {
     ])
     const map = new T.CanvasTexture(canvas)
     map.colorSpace = T.SRGBColorSpace
-    const [arc, height, offset, yaw] = [
-      [2.31, 0.775, 0.752, -0.125],
-      [1.95, 0.646, 0.615, 0.14],
-      [2.15, 0.72, 0.705, 0.045],
-    ][town]
     // 长焦取景能看到原先藏在山脚下的图片边界。保留中间 112 段的取景比例，
     // 两侧各延续一小段向下弯的山脊，再在前景林带后淡出，避免峭壁在半空消失。
     map.wrapS = T.MirroredRepeatWrapping
@@ -221,7 +241,7 @@ export function addPeaks(T, scene, town, source) {
     geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
     geo.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
     geo.setIndex(idx)
-    const m = new T.MeshBasicMaterial({ side: T.DoubleSide, vertexColors: true, fog: false })
+    const m = new T.MeshBasicMaterial({ side: T.DoubleSide, vertexColors: true })
     const mesh = new T.Mesh(geo, m)
     mesh.name = 'Forested foothills ' + layer
     scene.add(mesh)

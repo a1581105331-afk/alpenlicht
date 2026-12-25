@@ -1,9 +1,60 @@
 /** @file 雪道、跳台、断崖和赛道设施的分段建模。 */
 
 import { course } from '../shared/ski.js'
+import { spruce } from '../world/spruce.js'
+import { groundHeight } from '../world/terrain.js'
 import { skiHills } from './ski-hills.js'
 
 const pi = Math.PI
+
+// 镇里只保留最后一段雪道。把它的尽头接入林鞍，赛道加载后由可滑行的山体接替。
+function treeline(T, town, lower) {
+  const { center } = course(town)
+  // 与比赛上段的随机序列隔离，调整林带时不重新排布沿途山石。
+  let seed = 513 + town
+  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+  const terrain = new T.PlaneGeometry(144, 56, 72, 28)
+  const points = terrain.attributes.position
+  const trees = []
+  const { sin, cos, abs } = Math
+  const smooth = T.MathUtils.smoothstep
+  for (let i = 0; i < points.count; i++) {
+    const x = points.getX(i)
+    const depth = 26 + points.getY(i)
+    const z = lower - depth
+    const offset = abs(x - center(z) - 0.32 * Math.max(depth, 0))
+    const flank = smooth(offset, 3, 24)
+    const fold = sin(x * 0.19 + z * 0.16) + 0.42 * sin(z * 0.65 - x * 0.3) + cos(x * 0.09 + town)
+    const y =
+      groundHeight(x, lower, town) -
+      0.46 +
+      depth * 0.21 +
+      smooth(depth, 0, 17) * (flank * (3.4 + 2.4 * fold) + fold)
+    const skirt = Math.max(smooth(depth, 37, 54), smooth(abs(x), 48, 72))
+    const height = y * (1 - skirt) - 9 * skirt
+    points.setXYZ(i, x, height, z)
+    if (skirt === 0 && depth > 1 && offset > 10 - depth * 0.23 && rand() < 0.23 + fold * 0.08)
+      trees.push([x, height, z, 3.2 + 4.8 * rand()])
+  }
+  terrain.computeVertexNormals()
+  const slope = new T.Mesh(terrain, new T.MeshLambertMaterial({ color: 0xbad4eb }))
+  slope.name = 'Upper treeline'
+  const grove = new T.InstancedMesh(
+    spruce(T, 541, 1),
+    new T.MeshLambertMaterial({ vertexColors: true }),
+    trees.length
+  )
+  const tree = new T.Object3D()
+  trees.forEach(([x, y, z, h], i) => {
+    tree.position.set(x, y - 0.45, z)
+    tree.rotation.y = i * 2.4
+    tree.scale.setScalar(h)
+    tree.updateMatrix()
+    grove.setMatrixAt(i, tree.matrix)
+  })
+  slope.add(grove)
+  return slope
+}
 
 /**
  * 常驻小镇的终点段立即构建，高山赛段在首次开滑时构建，练习和排位复用。
@@ -401,6 +452,19 @@ export function buildPiste({ K, scene, scenery, canvasMap, batch, rand }) {
   }
   const lower = -169
   piece(scenery, lower, -41)
+  const grove = treeline(T, town, lower)
+  scene.add(grove)
+  // 雪道贴图自带日照。远看时匹配各镇的积雪和冰面，开滑后恢复赛道标识的原始对比度。
+  const dusk = [0x8a9aca, 0xb4a6ac, 0x7181a0][town]
+  let racing
+  function setRaceLight(active) {
+    if (racing === active) return
+    racing = active
+    grove.visible = !active
+    snow.color.setHex(active ? 0xffffff : dusk)
+    blue.color.copy(snow.color)
+  }
+  setRaceLight(false)
   function activate() {
     if (hills) return
     hills = skiHills({ K, scene, course: c, rand })
@@ -417,10 +481,12 @@ export function buildPiste({ K, scene, scenery, canvasMap, batch, rand }) {
   }
   function frame(z) {
     activate()
+    setRaceLight(true)
     for (const { model, from, to } of chunks) model.visible = z + 225 > from && z - 16 < to
     hills.show(z)
   }
   function stop() {
+    setRaceLight(false)
     for (const { model } of chunks) model.visible = false
     hills?.hide()
   }

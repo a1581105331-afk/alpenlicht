@@ -135,7 +135,8 @@ export function downhillCamera(world, reduce = false) {
     const altitude = clamp((-s.z - 76) / 142, 0, 1)
     panorama.rotation.x = altitude * 0.164
     scene.fog.color.copy(haze).lerp(skyColor, altitude * 0.8)
-    scene.fog.density = density + altitude * 0.0026
+    // 比赛的能见度独立于观景距离，保留原有的高速雪雾及赛段远端遮蔽。
+    scene.fog.density = 0.0075 + altitude * 0.0026
     const diff = c.center(s.z + 13) - c.center(s.z)
     const target = clamp(Math.atan(diff / 13) * 0.65 + (s.yaw - Math.PI) * 0.34, -0.58, 0.58)
     if (look == null) look = target

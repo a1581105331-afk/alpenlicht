@@ -324,7 +324,8 @@ export function makeWorld(t, lit, panorama) {
     lamps = [],
     shade = []
   const rand = seeded(199 + 71 * t)
-  scene.fog = new T.FogExp2([0x243c62, 0x775e78, 0x1c3558][t], 0.0075)
+  // 从山顶看对岸旅馆约 180 米。此处保留八成窗灯和木纹对比度，雪道比赛单独设雾。
+  scene.fog = new T.FogExp2([0x243c62, 0x665a74, 0x1c3558][t], 0.0025)
   scene.background = new C(0x6487af)
   const skyMap = canvasMap(1024, 512, (c, w, h) => {
     const g = c.createLinearGradient(0, 0, 0, h)

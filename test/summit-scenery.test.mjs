@@ -61,6 +61,17 @@ test('expedited ascent is monotone from the current position and ends at the foo
     assert.equal(last, 1)
   }
 })
+test('Engadin lakes keep the color of the snow, ice and fir branches in moonlight', () => {
+  const lakes = createEngadin(summitRoute(2).stops[2])
+  const grove = lakes.children.find((o) => o.isInstancedMesh)
+  assert.ok(grove?.count > 0)
+  for (const part of lakes.children) {
+    assert.ok(part.material.vertexColors)
+    const colors = part.geometry.getAttribute('color')
+    assert.equal(colors.count, part.geometry.getAttribute('position').count)
+    assert.ok(colors.array.every(Number.isFinite))
+  }
+})
 test('scenic landmarks have finite, batched 3D geometry and each line has a moving train', () => {
   const [a, b, c] = [0, 1, 2].map((i) => summitRoute(i).stops)
   const groups = [
