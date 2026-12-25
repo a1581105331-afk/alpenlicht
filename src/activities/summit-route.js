@@ -1,28 +1,39 @@
 /** @file 三镇观景索道与步道。按世界坐标和真实弧长取样，拍照与行走共用同一条路。 */
 
-import { places } from './summit-places.js'
+import { cableAt } from './summit-line.js'
 import { districts } from '../world/districts.js'
 
 export const EYE = 1.64
 const clamp = (x, min, max) => Math.min(max, Math.max(min, x))
 const mix = (a, b, t) => a + (b - a) * t
 
-// 步道镜头同时容纳山体和谷底的地标。实际地理位置见各张照片的来源。
+/** 上站桥板与车厢地面高差（米）。 */
+export function stationDrop(d) {
+  const t = clamp((d - 7.4) / 4, 0, 1)
+  return 0.72 * (1 - t * t * (3 - 2 * t))
+}
+
+// 各取景点都在同一条可连续行走的三维步道上，第四处沿用入镇时的相机。
+const destinations = [
+  ['采尔马特暮色', '戈尔内格拉特齿轨列车', '马特洪峰倒影'],
+  ['劳特布龙嫩瀑布', '小夏戴克山口', '少女峰夕照'],
+  ['圣莫里茨湖', '贝尔尼纳铁路', '恩加丁湖群'],
+]
 const views = [
   [
-    [0.14, -0.022, 54],
+    [0.14, -0.077, 54],
     [0.14, 0.03, 50],
     [0.14, -0.015, 58],
   ],
   [
     [0.34, -0.025, 50],
-    [-0.62, 0.18, 37],
-    [-0.095, 0.067, 36],
+    [-0.515, 0.067, 37],
+    [1.22, 0.305, 38],
   ],
   [
     [0.07, -0.022, 49],
     [0.28, 0.03, 50],
-    [-0.26, 0.066, 46],
+    [-0.12, -0.025, 50],
   ],
 ]
 
@@ -60,7 +71,15 @@ const bends = [
  */
 export function summitRoute(town) {
   const [x, y, z, yaw, pitch, fov] = districts[town].view
-  const points = [[46, 39, 83], ...bends[town], [x, 21.5, 63], [x, y - EYE, z]]
+  const station = cableAt(1)
+  const points = [
+    [station.x, station.y, station.z],
+    [57, 39, 83],
+    [46, 39, 83],
+    ...bends[town],
+    [x, 21.5, 63],
+    [x, y - EYE, z],
+  ]
   const samples = [],
     stops = []
   let d = 0
@@ -72,12 +91,12 @@ export function summitRoute(town) {
     samples.push(p)
     if (mark) {
       const [yaw, pitch, fov] = shot[stops.length]
-      const place = places[town][stops.length]
-      Object.assign(p, { name: place?.name || '小镇原景', place, yaw, pitch, fov })
+      const name = destinations[town][stops.length] ?? '小镇原景'
+      Object.assign(p, { name, yaw, pitch, fov })
       stops.push(p)
     }
   }
-  record(points[0], true)
+  record(points[0], false)
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 2] || points[0],
       b = points[i - 1],
@@ -100,7 +119,7 @@ export function summitRoute(town) {
         const k = clamp((p[2] - z) / 10, 0, 1)
         p[1] = mix(y - EYE, p[1], k * k * (3 - 2 * k))
       }
-      record(p, j === n && (i === 2 || i === 4 || i === points.length - 1))
+      record(p, j === n && (i === 2 || i === 4 || i === 6 || i === points.length - 1))
     }
   }
   function at(distance) {
@@ -136,7 +155,9 @@ export function footing(route, d, offset) {
   }
   const yaw = bearing(0.85)
   const side = clamp(offset, -1.12, 1.12)
-  return { x: p.x + side * Math.cos(yaw), y: p.y, z: p.z - side * Math.sin(yaw), yaw, facing: bearing(3.1) }
+  // 出站下两级踏步，经过缆车底部后回到与观景台齐平的桥面。
+  const y = p.y - stationDrop(p.d) * clamp(p.d / 1.4, 0, 1)
+  return { x: p.x + side * Math.cos(yaw), y, z: p.z - side * Math.sin(yaw), yaw, facing: bearing(3.1) }
 }
 
 /**

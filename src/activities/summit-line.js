@@ -3,7 +3,7 @@ import * as T from 'three'
 import { groundHeight } from '../world/terrain.js'
 
 const supports = [0, 0.34, 0.69, 1],
-  levels = [12, 18.9, 29, 39],
+  levels = [21, 26, 32.6, 39],
   hanger = 4.2,
   spacing = 5,
   inset = 0.84,
@@ -23,13 +23,29 @@ const iron = 0x343848,
  * @param {number} progress 水平行程比例，范围为 0 至 1。
  * @returns {{x:number,y:number,z:number}} 世界坐标，单位为米。
  */
-export function cableAt(progress) {
+function railAt(progress) {
   const p = T.MathUtils.clamp(progress, 0, 1)
   const i = p < supports[1] ? 0 : p < supports[2] ? 1 : 2
   const a = supports[i],
     b = supports[i + 1]
   const y = levels[i] + ((levels[i + 1] - levels[i]) * (p - a)) / (b - a) - 32 * (p - a) * (b - p)
-  return { x: -54 + 100 * p, y, z: 62 + 21 * p }
+  return { x: 102 * p, y, z: 0 }
+}
+
+// 索道沿山谷东侧向南延伸。站房、地脚与滑轮都按相同坐标系转换，钢索不会穿越取景台。
+const axisX = 67,
+  axisZ = -19
+const footHeight = (x, z, town) => groundHeight(axisX - z, axisZ + x, town)
+
+/**
+ * 查询上、下行车厢在小镇里的世界坐标。上站地面与通往第一机位的木桥齐平。
+ * @param {number} progress 对应车道自下而上的进度。
+ * @param {boolean} down 是否查询下行轨道。
+ * @returns {{x:number,y:number,z:number}} 车厢地板中心。
+ */
+export function cableAt(progress, down = false) {
+  const { x, y } = railAt(progress)
+  return { x: axisX + (down ? 0 : spacing), y, z: axisZ + x }
 }
 
 // 全线静态构件按几何和材质合批。发光窗、灯泡不使用实时光源。
@@ -101,7 +117,7 @@ function cables({ rod }) {
   for (const lane of [0, -spacing, -inset, inset - spacing]) {
     const inner = lane < 0 && lane > -spacing
     const point = (p) => {
-      const { x, y, z } = cableAt(p)
+      const { x, y, z } = railAt(p)
       return [x, y + hanger + (inner ? 0.225 : 0), z + lane]
     }
     let prev = point(0)
@@ -118,11 +134,11 @@ function cables({ rod }) {
 
 // 格构柱在两股道之间收窄，横担高于车顶滑轮。正中会车时两侧均无遮挡。
 function tower({ box, rod, light }, town, progress) {
-  const p = cableAt(progress)
+  const p = railAt(progress)
   const x = p.x,
     z = p.z - spacing / 2,
     top = p.y + hanger + 1.14
-  const bottom = groundHeight(x, z, town) + 0.65
+  const bottom = footHeight(x, z, town) + 0.65
   const tiers = Math.ceil((top - bottom) / 3.3)
   const foot = (s, t, k) => {
     const u = k / tiers,
@@ -132,7 +148,7 @@ function tower({ box, rod, light }, town, progress) {
   for (const s of sides) {
     for (const t of sides) {
       const a = foot(s, t, 0)
-      const base = groundHeight(a[0], a[2], town) - 0.65
+      const base = footHeight(a[0], a[2], town) - 0.65
       box(steel, a[0], (bottom + base) / 2, a[2], 0.77, bottom - base, 0.77)
       box(snow, a[0], bottom, a[2], 0.81, 0.105, 0.81)
       for (let k = 0; k < tiers; k++) {
@@ -153,7 +169,7 @@ function tower({ box, rod, light }, town, progress) {
     box(iron, x, top - 1.14, offset - s * 0.16, 1.35, 0.16, 0.18)
     for (const j of [-1, 0, 1]) {
       const u = x + j * 0.45
-      const at = cableAt(progress + j * 0.0045)
+      const at = railAt(progress + j * 0.0045)
       const h = at.y + hanger,
         v = at.z - spacing / 2 + s * (spacing / 2 - inset)
       rod(iron, [u, top - 1.14, offset - s * 0.16], [u, h, v], 0.067)
@@ -173,7 +189,7 @@ function trestle({ box, rod }, town, x, y, z) {
     const v = z + t * 4.59
     for (const s of sides) {
       const u = x + s * 2.32
-      const base = groundHeight(u, v, town) - 1.05
+      const base = footHeight(u, v, town) - 1.05
       box(0x6f7280, u, (h + base) / 2, v, 0.83, h - base, 0.83)
       box(iron, u, h - 0.14, v, 1.07, 0.35, 1.07)
       const n = Math.ceil((h - 1 - base) / 5.2)
@@ -190,7 +206,7 @@ function trestle({ box, rod }, town, x, y, z) {
 
 function station(kit, town, end) {
   const { box, rod, light } = kit
-  const { x, y, z: lane } = cableAt(end)
+  const { x, y, z: lane } = railAt(end)
   const sign = end ? 1 : -1,
     z = lane - spacing / 2
   const accent = [0xc83635, 0xd68c27, 0x147256][town]
@@ -296,6 +312,9 @@ export function createLine(town, cabin) {
   const group = new T.Group(),
     other = cabin.clone(),
     kit = foundry()
+  group.position.set(axisX, 0, axisZ)
+  group.rotation.y = -Math.PI / 2
+  cabin.rotation.y = other.rotation.y = Math.PI
   group.add(cabin, other)
   cables(kit)
   for (const p of supports.slice(1, -1)) tower(kit, town, p)
@@ -303,10 +322,10 @@ export function createLine(town, cabin) {
   station(kit, town, 1)
   kit.finish(group)
   function update(progress) {
-    const up = cableAt(progress),
-      down = cableAt(1 - progress)
-    cabin.position.set(up.x, up.y, up.z)
-    other.position.set(down.x, down.y, down.z - spacing)
+    const up = railAt(progress),
+      down = railAt(1 - progress)
+    cabin.position.set(up.x, up.y, up.z - spacing)
+    other.position.set(down.x, down.y, down.z)
     return cabin
   }
   update(0)

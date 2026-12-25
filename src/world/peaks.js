@@ -55,7 +55,10 @@ export function addPeaks(T, scene, town, source) {
       const tail = (Math.max(0, Math.abs(u - 0.5) - 0.5) * 112) / 20
       const lon = (u - 0.5) * arc + yaw,
         lat = (uv.getY(i) - 1 + offset) * height - 0.55 * tail * tail
-      tint[4 * i + 3] = Math.min(1, Math.max(0, (1 - tail) * 2.3))
+      // 索道从侧方回看远山时，山顶上空的天空留出更宽的过渡区。
+      const sky = T.MathUtils.smoothstep(lat, 0.21, 0.47)
+      const margin = T.MathUtils.smoothstep(Math.min(u, 1 - u), -0.145, 0.14)
+      tint[4 * i + 3] = Math.min(1, Math.max(0, (1 - tail) * 1.6)) * (1 - sky * (1 - margin))
       const r = 452 * Math.cos(lat)
       position.setXYZ(i, Math.sin(lon) * r, Math.sin(lat) * 452, -Math.cos(lon) * r)
     }

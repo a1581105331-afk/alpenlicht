@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { districts } from '../src/world/districts.js'
-import { EYE, composed, footing, postcard, summitRoute } from '../src/activities/summit-route.js'
+import { EYE, composed, footing, postcard, summitRoute, stationDrop } from '../src/activities/summit-route.js'
 import { createCar } from '../src/activities/summit-car.js'
 import { cableAt, createLine } from '../src/activities/summit-line.js'
 
@@ -12,8 +12,8 @@ const xyz = (p) => [p.x, p.y, p.z]
 const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-8, `${actual} ≠ ${expected}`)
 
 test('the cable sags between towers and meets all three trailheads at floor level', () => {
-  assert.deepEqual(xyz(cableAt(0)), [-54, 12, 62])
-  assert.deepEqual(xyz(cableAt(1)), [46, 39, 83])
+  assert.deepEqual(xyz(cableAt(0)), [72, 21, -19])
+  assert.deepEqual(xyz(cableAt(1)), [72, 39, 83])
   assert.deepEqual(cableAt(-1), cableAt(0))
   assert.deepEqual(cableAt(2), cableAt(1))
   for (const route of routes) assert.deepEqual(xyz(cableAt(1)), xyz(route.at(0)))
@@ -22,7 +22,7 @@ test('the cable sags between towers and meets all three trailheads at floor leve
     const a = cableAt(supports[i - 1])
     const b = cableAt(supports[i])
     const mid = cableAt((supports[i - 1] + supports[i]) / 2)
-    close(b.y, [12, 18.9, 29, 39][i])
+    close(b.y, [21, 26, 32.6, 39][i])
     close(mid.x, (a.x + b.x) / 2)
     close(mid.z, (a.z + b.z) / 2)
     assert.ok(mid.y > a.y && mid.y < (a.y + b.y) / 2)
@@ -34,18 +34,25 @@ test('the return car shares the cabin mesh and passes on a separate cable', () =
   const { group, update } = createLine(0, car)
   const other = group.children.find((child) => child.isGroup && child !== car)
   assert.equal(other.children[0].geometry, car.children[0].geometry)
+  const pos = new T.Vector3()
   for (const progress of [0, 0.25, 0.5, 0.75, 1]) {
     assert.equal(update(progress), car)
-    assert.deepEqual(car.position.toArray(), xyz(cableAt(progress)))
-    const down = cableAt(1 - progress)
-    assert.deepEqual(other.position.toArray(), [down.x, down.y, down.z - 5])
+    group.updateMatrixWorld(true)
+    for (const [body, p] of [
+      [car, cableAt(progress)],
+      [other, cableAt(1 - progress, true)],
+    ])
+      body
+        .getWorldPosition(pos)
+        .toArray()
+        .forEach((a, i) => close(a, xyz(p)[i]))
   }
 })
 
 test('each trail follows its own four photo stops and measures the bends in metres', () => {
   const names = [
     ['采尔马特暮色', '戈尔内格拉特齿轨列车', '马特洪峰倒影', '小镇原景'],
-    ['劳特布龙嫩瀑布', '小夏戴克山口', '少女峰日芒', '小镇原景'],
+    ['劳特布龙嫩瀑布', '小夏戴克山口', '少女峰夕照', '小镇原景'],
     ['圣莫里茨湖', '贝尔尼纳铁路', '恩加丁湖群', '小镇原景'],
   ]
   for (const [town, route] of routes.entries()) {
@@ -54,8 +61,9 @@ test('each trail follows its own four photo stops and measures the bends in metr
       stops.map((p) => p.name),
       names[town]
     )
-    assert.equal(Math.round(length), [146, 157, 156][town])
-    assert.equal(stops[0].d, 0)
+    assert.equal(Math.round(length), [173, 183, 183][town])
+    assert.ok(stops[0].d > 26 && stops[0].d < 27)
+    assert.deepEqual(xyz(stops[0]), [46, 39, 83])
     assert.equal(stops.at(-1).d, length)
     assert.deepEqual(at(-2), at(0))
     assert.deepEqual(at(length + 2), at(length))
@@ -96,11 +104,12 @@ test('sidestepping stays perpendicular to the path and stops inside both rails',
       const center = route.at(d)
       const a = route.at(d - 0.85),
         b = route.at(d + 0.85)
-      assert.deepEqual(xyz(footing(route, d, 0)), xyz(center))
+      const drop = stationDrop(d) * Math.min(1, d / 1.4)
+      assert.deepEqual(xyz(footing(route, d, 0)), [center.x, center.y - drop, center.z])
       for (const offset of [-6, -0.3, 0.45, 6]) {
         const p = footing(route, d, offset)
         assert.ok(Number.isFinite(p.yaw) && Number.isFinite(p.facing))
-        assert.equal(p.y, center.y)
+        assert.equal(p.y, center.y - drop)
         const dx = p.x - center.x,
           dz = p.z - center.z
         close(dx * (b.x - a.x) + dz * (b.z - a.z), 0)

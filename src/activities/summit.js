@@ -2,22 +2,25 @@
 import { Group, Mesh, CircleGeometry, MeshBasicMaterial, Float32BufferAttribute } from 'three'
 import { summitRoute, footing, composed, postcard, EYE } from './summit-route.js'
 import { createCar } from './summit-car.js'
-import { createLine } from './summit-line.js'
-import { createLens } from './summit-lens.js'
-import { createChurch } from './summit-church.js'
-import { createRailway } from './summit-railway.js'
-import { createLake } from './summit-lake.js'
-import { createTarn } from './summit-tarn.js'
+import { cableAt, createLine } from './summit-line.js'
+import { summitCamera, approach, turn } from './summit-camera.js'
 import { createVillage } from './summit-village.js'
+import { createTarn } from './summit-tarn.js'
+import { createChurch } from './summit-church.js'
+import { createLake } from './summit-lake.js'
+import { createRailway } from './summit-railway.js'
+import { createOberland } from './summit-oberland.js'
+import { createSpurs } from './summit-spurs.js'
+import { createEngadin } from './summit-engadin.js'
 import { createTrail } from './summit-trail.js'
 
 const clamp = (x, min, max) => Math.min(max, Math.max(min, x))
 const ease = (t) => t * t * (3 - 2 * t)
 const rideSeconds = 32
 const hometown = [
-  '下车看采尔马特的蓝调夜景，再沿步道寻找齿轨列车和湖中倒影。',
-  '下车看劳特布龙嫩的教堂与瀑布，再去找艾格峰和少女峰。',
-  '从圣莫里茨湖出发，沿途看贝尔尼纳红色列车和日落时的湖群。',
+  '沿灯火弯道找马特洪峰，再等红色齿轨列车驶过山腰。',
+  '顺着教堂尖顶看瀑布，山口旅馆背后是艾格峰。',
+  '从湖畔木屋出发，去石拱桥等贝尔尼纳列车。',
 ]
 const glyph = {
   camera: 'M2 8h4l2-3h8l2 3h4v12H2zM16 13.5a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
@@ -93,17 +96,26 @@ export function openSummit(engine, town, title, onExit, notify) {
     { stops } = route
   const car = createCar(town),
     line = createLine(town, car)
-  const lens = createLens()
-  let preview = 0
-  let railway,
-    seconds = 0
   const group = new Group()
-  group.add(line.group)
+  // 上山、下车和徒步使用同一批常驻网格。列车在取景前后持续运行。
+  const trail = createTrail(town, route.samples, stops)
+  const railway = town === 1 ? null : createRailway(town, stops)
+  if (town === 0) group.add(createVillage(stops[0]), createTarn(stops[2]))
+  if (town === 1) group.add(createChurch(stops[0]), createOberland(stops))
+  if (town === 2) group.add(createLake(stops[0]), createEngadin(stops[2]))
+  if (railway) group.add(railway.group)
+  const shade = footprint()
+  shade.visible = false
+  const rails = trail.getObjectByName('Trail furniture')
+  group.add(line.group, trail, shade, createSpurs(town))
+  const camera = summitCamera(reduce)
+  let seconds = 0,
+    fast = null,
+    offset = 0,
+    sideSign = 1,
+    retreat = 0
   const key = 'alpen.summit.v1.' + town
   let mask = stamps(key),
-    trail,
-    rails,
-    shade,
     detach
   let riding = true,
     elapsed = 0,
@@ -139,20 +151,15 @@ export function openSummit(engine, town, title, onExit, notify) {
       ${button('exit', icon('back') + '返回')}
       <div class="s-title"><strong></strong><small></small></div>
     </div>
-    <div class="s-mode" hidden>
-      ${button('actual', '实景')}${button('model', '步道')}
-    </div>
     <div class="s-lens">
       ${button('switch', '全景')}
       ${button('zoomIn', '＋', 'aria-label="拉近"')}
       <output>1×</output>
       ${button('zoomOut', '－', 'aria-label="拉远"')}
-      ${button('format', '全幅', 'hidden')}
       ${button('side', '换边', 'hidden')}
     </div>
     <div class="s-heading" hidden><span></span><div class="s-track"><i></i></div></div>
     <div class="s-tip" role="status"></div>
-    <a class="s-credit" hidden target="_blank" rel="noopener noreferrer" href="/PHOTOGRAPHS.txt"></a>
     <div class="s-actions">
       ${button('prev', '暂停')}
       ${button('align', icon('aim') + '<span>看主峰</span>')}
@@ -163,7 +170,6 @@ export function openSummit(engine, town, title, onExit, notify) {
       <div role="dialog" aria-modal="true" aria-label="照片预览">
         <img alt="刚刚拍下的雪景">
         <div class="s-caption"><strong></strong><span></span></div>
-        <a class="s-source" target="_blank" rel="noopener noreferrer" hidden></a>
         <div class="s-options">${button('return', '继续观景')}<a>保存照片 ↓</a></div>
       </div>
     </div>`
@@ -176,9 +182,6 @@ export function openSummit(engine, town, title, onExit, notify) {
   const print = find('.s-print'),
     track = find('.s-track'),
     bar = track.querySelector('i')
-  const mode = find('.s-mode'),
-    credit = find('.s-credit'),
-    source = find('.s-source')
   const stick = find('.s-stick')
   let held = null,
     forward = 0,
@@ -204,51 +207,42 @@ export function openSummit(engine, town, title, onExit, notify) {
   const travel = () => 0.72 * (elapsed / rideSeconds) + 0.28 * ease(elapsed / rideSeconds)
   function hud() {
     const stop = now()
-    const progress = travel()
+    const progress = fast ? approach(fast.start, fast.time) : travel()
     const done = elapsed >= rideSeconds
     const moving = auto !== null
     const here = stops[stop]
     const target = stops.find((s) => s.d === auto) || next(along)
     const count = stops.filter((_, i) => mask & (1 << i)).length
-    const real = preview > 0 ? null : lens.place
-    if (!real) root.classList.remove('clean-lens')
-    mode.hidden = riding || !here?.place || moving
-    root.classList.toggle('with-lens', !!real)
-    cmd('actual').setAttribute('aria-pressed', String(!!real))
-    cmd('model').setAttribute('aria-pressed', String(!real))
-    cmd('format').hidden = !real
-    cmd('side').hidden = !real || !third
-    label(cmd('format'), lens.whole ? '取景' : '全幅')
-    credit.hidden = !real || !lens.ready
-    if (real) label(credit, real.author + ' · ' + real.license + ' ↗')
     label(summary, riding ? scene : here && !moving ? title + ' · ' + here.name : '雪岭步道 · ' + title)
+    root.classList.toggle('framing', !riding && !!here && !moving)
+    cmd('side').hidden = riding || !third || !here || moving
     label(
       sub,
-      real
-        ? real.local + '　·　已拍 ' + count + '/4'
-        : riding
-          ? done
-            ? '抵达山顶 · 四处经典机位'
-            : (paused ? '已停靠观景' : '上行') +
-              '　' +
-              Math.round(progress * 100) +
-              '%　·　' +
-              Math.ceil(rideSeconds - elapsed) +
-              ' 秒'
-          : (moving || !here) && target
-            ? target.name + '　' + Math.ceil(Math.abs(target.d - d)) + ' 米　·　已拍 ' + count + '/4'
-            : '机位 ' + (stop + 1) + ' / 4　·　已拍 ' + count + ' 处'
+      riding
+        ? done
+          ? '抵达山顶 · 四处经典机位'
+          : (fast ? '前往山顶' : paused ? '已停靠观景' : '上行') +
+            '　' +
+            Math.round(progress * 100) +
+            '%　·　' +
+            Math.ceil(
+              fast ? Math.min(4.2, 0.42 + (1 - fast.start) * 5.2) - fast.time : rideSeconds - elapsed
+            ) +
+            ' 秒'
+        : (moving || !here) && target
+          ? target.name + '　' + Math.ceil(Math.abs(target.d - d)) + ' 米　·　已拍 ' + count + '/4'
+          : '机位 ' + (stop + 1) + ' / 4　·　已拍 ' + count + ' 处'
     )
     label(
       cmd('switch'),
-      real
-        ? third
-          ? '纯景'
-          : '合影'
-        : riding
-          ? outside
-            ? '车内'
-            : '全景'
+      riding
+        ? outside
+          ? '车内'
+          : '全景'
+        : here && !moving
+          ? third
+            ? '纯景'
+            : '合影'
           : third
             ? '第一人称'
             : '第三人称'
@@ -257,22 +251,26 @@ export function openSummit(engine, town, title, onExit, notify) {
       cmd('prev'),
       riding ? (done ? '再乘一次' : paused ? '继续' : '暂停') : next(-1) ? '上一处' : '坐缆车'
     )
-    label(cmd('next'), riding ? '下车徒步' : moving ? '停下' : next(1) ? '走到下一处' : '结束行程')
+    cmd('next').disabled = !!fast
+    cmd('prev').disabled = !!fast
+    label(
+      cmd('next'),
+      riding ? (fast ? '即将抵达' : '下车徒步') : moving ? '停下' : next(1) ? '走到下一处' : '结束行程'
+    )
     label(
       cmd('align').querySelector('span'),
       riding ? (guide ? '看小镇' : '看主峰') : here ? (stop === 3 ? '复刻开场' : '对准机位') : '看前方'
     )
-    label(find('.s-lens output'), (real ? lens.zoom : 66 / fov).toFixed(1).replace('.0', '') + '×')
-    cmd('zoomIn').disabled = real ? lens.zoom >= 3.5 : fov <= minFov()
-    cmd('zoomOut').disabled = real ? lens.zoom <= 1 : fov >= 80
-    cmd('photo').disabled = !!real && !lens.ready
+    label(find('.s-lens output'), (66 / fov).toFixed(1).replace('.0', '') + '×')
+    cmd('zoomIn').disabled = fov <= minFov()
+    cmd('zoomOut').disabled = fov >= 80
     if (riding) {
       hint(
         done
           ? '已到山顶，点「下车徒步」去找四个机位。'
           : rideHint > 0
             ? hometown[town]
-            : '拖动环顾　·　点快门拍照'
+            : '拖动环顾　·　轻点画面收起操作栏'
       )
     } else {
       const at = Math.round((1000 * d) / route.length) / 10 + '%'
@@ -284,39 +282,27 @@ export function openSummit(engine, town, title, onExit, notify) {
         b.classList.toggle('s-taken', taken)
         label(b, taken ? '✓' : String(i + 1))
       })
-      if (!real)
-        hint(
-          preview > 0
-            ? '即将切换实景　·　点「步道」留在这里'
-            : matched
-              ? mask & (1 << stop)
-                ? count === 4
-                  ? '四处机位已集齐，随时可以重拍。'
-                  : '这处机位已收集，可以继续拍照。'
-                : stop === 3
-                  ? '开场构图已对齐，按快门留下小镇全景。'
-                  : '已对齐「' + here.name + '」，按快门收集机位。'
-              : third && here && !moving
-                ? '和雪山合影　·　切回第一人称可收集机位'
-                : moving
-                  ? '拖动环顾　·　点「停下」自由取景'
-                  : here
-                    ? stop === 3
-                      ? '点「复刻开场」，还原进镇前的第一眼。'
-                      : '点「对准机位」取景，或拖动寻找自己的角度。'
-                    : (matchMedia('(pointer: coarse)').matches ? '拖动摇杆徒步' : '按 W / S 徒步') +
-                      '，或点上方路标前往机位。'
-        )
-    }
-    if (real) {
       hint(
-        !lens.ready
-          ? '正在装入实景…'
-          : third
-            ? '合影时可换边，避开山峰'
-            : matched
-              ? real.subject + (mask & (1 << stop) ? '　·　已收集' : '　·　按快门收集')
-              : '拖动取景　·　按「对准机位」恢复构图'
+        camera.active && !moving
+          ? ''
+          : matched
+            ? mask & (1 << stop)
+              ? count === 4
+                ? '四处机位已集齐，随时可以重拍。'
+                : '这处机位已收集，可以继续拍照。'
+              : stop === 3
+                ? '开场构图已对齐，按快门留下小镇全景。'
+                : '已对齐「' + here.name + '」，按快门收集机位。'
+            : third && here && !moving
+              ? '点「换边」调整站位，切回纯景可打卡'
+              : moving
+                ? '拖动环顾　·　点「停下」自由取景'
+                : here
+                  ? stop === 3
+                    ? '点「复刻开场」，还原进镇前的第一眼。'
+                    : '点「对准机位」取景，或拖动寻找自己的角度。'
+                  : (matchMedia('(pointer: coarse)').matches ? '拖动摇杆徒步' : '按 W / S 徒步') +
+                    '，或点上方路标前往机位。'
       )
     }
     cmd('photo').classList.toggle('s-ready', matched)
@@ -356,59 +342,52 @@ export function openSummit(engine, town, title, onExit, notify) {
   }
   function resetRide() {
     release()
-    lens.leave()
-    lens.load(stops[0].place)
+    fast = null
     riding = true
-    line.group.visible = true
-    if (trail) trail.visible = false
-    elapsed = 0
+    rails.visible = true
+    shade.visible = false
+    camera.stop()
+    third = false
+    offset = retreat = elapsed = 0
     paused = outside = guide = followTown = look = matched = false
-    yaw = -0.19
-    pitch = -0.058
+    yaw = Math.PI / 2
+    pitch = -0.15
     fov = 66
     rideHint = 6
     stick.hidden = true
     find('.s-heading').hidden = true
     hud()
   }
-  function align(i, real = true, arrival = false) {
-    // 到达时先看眼前的地标，再对照同一主题的实拍。触碰控制可立即接管。
-    preview = arrival && !reduce && stops[i].place ? 1.6 : 0
-    if (real && stops[i].place) lens.enter(stops[i].place)
-    else lens.leave()
-    d = stops[i].d
+  function align(i) {
+    const stop = stops[i]
+    camera.begin(0.6 + Math.abs(turn(yaw, stop.yaw)) * 0.26)
+    d = stop.d
     lateral = 0
     auto = null
     third = false
     look = true
+    sideSign = (town === 1 && i === 0) || (town === 2 && i === 2) ? -1 : 1
     ;[, , , yaw, pitch, fov] = postcard(town, route, i)
   }
   function hike() {
     release()
-    if (!trail) {
-      trail = createTrail(town, route.samples, stops)
-      group.add(trail)
-      if (town === 1) trail.add(createChurch(stops[0]))
-      else {
-        if (town === 0) trail.add(createVillage(stops[0]), createTarn(stops[2]))
-        else trail.add(createLake(stops[0]))
-        railway = createRailway(town, stops)
-        trail.add(railway.group)
-      }
-      rails = trail.getObjectByName('Trail furniture')
-      shade = footprint()
-      trail.add(shade)
-    }
+    fast = null
     riding = false
-    line.group.visible = false
-    trail.visible = true
+    car.visible = false
     stick.hidden = false
     find('.s-heading').hidden = false
     along = 1
-    align(0, true, true)
+    d = lateral = 0
+    walkTo(stops[0])
+  }
+  function takeControl() {
+    if (!camera.active) return
+    ;[yaw, pitch, fov] = camera.stop()
+    look = true
   }
   function face() {
     const foot = footing(route, d, lateral)
+    camera.begin(0.82)
     yaw = foot.facing + (along === -1 ? Math.PI : 0)
     pitch = -0.19
     fov = 66
@@ -417,20 +396,13 @@ export function openSummit(engine, town, title, onExit, notify) {
   function walkTo(stop) {
     if (!stop) return
     if (Math.abs(stop.d - d) < 1.5) return align(stops.indexOf(stop))
-    lens.leave()
-    lens.load(stop.place)
     along = Math.sign(stop.d - d)
     auto = stop.d
-    third = true
     face()
   }
   const minFov = () => (!riding && third ? 42 : 18)
   function zoom(factor) {
-    if (preview > 0) {
-      preview = 0
-      lens.leave()
-    }
-    if (lens.place) return lens.magnify(factor)
+    takeControl()
     fov = clamp(fov * factor, minFov(), 80)
     look = true
   }
@@ -438,7 +410,7 @@ export function openSummit(engine, town, title, onExit, notify) {
     shooting = false
     release()
     try {
-      const image = lens.place ? lens.photo(canvas, third) : canvas.toDataURL('image/jpeg', 0.95)
+      const image = canvas.toDataURL('image/jpeg', 0.95)
       if (!image.startsWith('data:image/')) throw Error()
       const place = riding ? '雪山缆车' : i < 0 ? '山脊步道' : stops[i].name
       const name = title + ' · ' + place
@@ -446,7 +418,7 @@ export function openSummit(engine, town, title, onExit, notify) {
       if (matched) mask = stamps(key, mask | (1 << i))
       photo = image
       print.querySelector('img').src = image
-      const a = print.querySelector('.s-options a')
+      const a = print.querySelector('a')
       a.download = filename
       a.href = image
       label(find('.s-caption strong'), name)
@@ -454,11 +426,6 @@ export function openSummit(engine, town, title, onExit, notify) {
         find('.s-caption span'),
         matched ? (mask === 15 ? '四处机位已集齐' : '经典机位已收集') : '自由取景'
       )
-      source.hidden = !lens.place
-      if (lens.place) {
-        source.href = lens.place.url
-        label(source, lens.place.local + ' · ' + lens.place.author + ' · ' + lens.place.license + ' ↗')
-      }
       print.hidden = false
       for (const node of root.children) if (node !== print) node.inert = true
       cmd('return').focus({ preventScroll: true })
@@ -470,7 +437,7 @@ export function openSummit(engine, town, title, onExit, notify) {
     print.hidden = true
     photo = null
     print.querySelector('img').removeAttribute('src')
-    print.querySelector('.s-options a').removeAttribute('href')
+    print.querySelector('a').removeAttribute('href')
     for (const node of root.children) node.inert = false
     root.focus({ preventScroll: true })
   }
@@ -479,8 +446,6 @@ export function openSummit(engine, town, title, onExit, notify) {
     events.abort()
     if (photo) resume()
     detach?.()
-    lens.release()
-    dispose(lens.scene)
     dispose(group)
     root.hidden = true
     root.replaceChildren()
@@ -496,11 +461,7 @@ export function openSummit(engine, town, title, onExit, notify) {
     }
     const i = now()
     if (id === 'exit') return close()
-    if (preview > 0) {
-      if (id !== 'actual') lens.leave()
-      preview = 0
-    }
-    if (id === 'photo' && (!lens.place || lens.ready)) {
+    if (id === 'photo') {
       shooting = true
       root.classList.remove('clean-lens')
     }
@@ -508,48 +469,53 @@ export function openSummit(engine, town, title, onExit, notify) {
     if (id === 'zoomOut') zoom(1.25)
     if (riding) {
       if (id === 'switch') outside = !outside
-      if (id === 'prev') {
+      if (id === 'prev' && !fast) {
         if (elapsed >= rideSeconds) resetRide()
         else paused = !paused
       }
-      if (id === 'next') hike()
+      if (id === 'next' && !fast) {
+        if (elapsed >= rideSeconds || reduce) {
+          line.update(1)
+          hike()
+        } else {
+          fast = { start: travel(), time: 0 }
+          paused = false
+        }
+      }
       if (id === 'align') {
+        camera.begin(0.89)
         guide = !guide
         followTown = !guide
         outside = true
         look = true
         if (guide) {
-          // 缆车位于步道下方，这里只看山峰，不套用山顶同时纳入村庄的俯角。
           ;[yaw, pitch, fov] = [
             [0.14, 0.19, 33],
             [-0.62, 0.18, 31],
             [0.29, 0.16, 32],
           ][town]
         } else {
-          yaw = Math.atan2(car.position.x, car.position.z)
+          yaw = Math.atan2(cableAt(travel()).x, cableAt(travel()).z)
           pitch = -0.22
           fov = 57
         }
       }
     } else {
-      if (id === 'actual' && stops[i]?.place) align(i)
-      if (id === 'model' && stops[i]?.place) align(i, false)
-      if (id === 'format') lens.format()
-      if (id === 'side') lens.swap()
-      if (id === 'switch' && lens.place) third = !third
-      else if (id === 'switch') {
+      if (id === 'side') sideSign = -sideSign
+      if (id === 'switch') {
+        camera.begin(0.6)
         third = !third
         if (i >= 0 && auto === null) {
           if (third) {
             d = stops[i].d
             lateral = 0
             // 留出人物全身和上方雪峰，朝向镜头拍下穿着自己衣服的纪念照。
-            fov = 54
-            pitch = i === 3 ? -0.12 : -0.03
+            fov = Math.max(54, stops[i].fov)
+            pitch = i === 3 ? -0.12 : Math.min(0.04, stops[i].pitch)
           } else align(i)
         } else if (third) fov = Math.max(fov, 60)
       }
-      if (id === 'align') i >= 0 ? align(i, !!lens.place) : face()
+      if (id === 'align') i >= 0 ? align(i) : face()
       if (id === 'prev') next(-1) ? walkTo(next(-1)) : resetRide()
       if (id === 'next') {
         if (auto !== null) auto = null
@@ -561,12 +527,7 @@ export function openSummit(engine, town, title, onExit, notify) {
     if (!photo) root.focus({ preventScroll: true })
   }
   function steer(dx, dy) {
-    if (preview > 0) {
-      preview = 0
-      lens.leave()
-    }
-    if (lens.place)
-      return lens.pan(dx / Math.max(1, screen.clientWidth), dy / Math.max(1, screen.clientHeight))
+    takeControl()
     followTown = false
     yaw -= (dx * 0.004 * fov) / 66
     pitch = clamp(pitch - (dy * 0.0037 * fov) / 66, -1.12, 1.12)
@@ -583,7 +544,7 @@ export function openSummit(engine, town, title, onExit, notify) {
     return Math.max(8, Math.hypot(a.x - b.x, a.y - b.y))
   }
   on(screen, 'pointerdown', (e) => {
-    if (e.button !== 0 || touches.size >= (lens.place ? 2 : 1)) return
+    if (e.button !== 0 || touches.size >= 2) return
     screen.setPointerCapture(e.pointerId)
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
     if (!drag) drag = { travel: 0 }
@@ -605,7 +566,7 @@ export function openSummit(engine, town, title, onExit, notify) {
   for (const type of ['pointercancel', 'lostpointercapture', 'pointerup'])
     on(screen, type, (e) => {
       if (!touches.delete(e.pointerId) || touches.size) return
-      if (lens.place && type === 'pointerup' && drag?.travel < 5) root.classList.toggle('clean-lens')
+      if (type === 'pointerup' && drag?.travel < 5) root.classList.toggle('clean-lens')
       drag = null
     })
   on(
@@ -647,33 +608,30 @@ export function openSummit(engine, town, title, onExit, notify) {
   const down = (k) => Number(keys.has(k))
   function ride(dt, paint) {
     rideHint -= dt
-    if (!paused) elapsed = Math.min(rideSeconds, elapsed + dt)
-    const progress = travel()
-    const { x, y, z } = line.update(progress).position
+    if (fast) fast.time += dt
+    else if (!paused) elapsed = Math.min(rideSeconds, elapsed + dt)
+    const progress = fast ? approach(fast.start, fast.time) : travel()
+    line.update(progress)
+    const { x, y, z } = cableAt(progress)
     car.visible = !outside
-    if (!look) yaw = 0.48 * Math.atan2(x, z)
+    if (!look) yaw = 1.67 - progress * 0.74
     else if (outside && !guide && followTown) yaw = Math.atan2(x, z)
     const sway = reduce ? 0 : 0.008 * Math.sin(elapsed * 1.4)
-    paint([x, y + 1.5, z, yaw, pitch, fov, sway], null, dt, outside)
+    paint([x, y + 1.5, z, ...camera.sample(dt, yaw, pitch, fov), sway], null, dt, outside)
+    if (fast && progress >= 1) hike()
   }
-  function hikeStep(dt, paint, renderer, aspect, id, ownLook) {
+  function hikeStep(dt, paint, aspect) {
     const manual = down('KeyW') - down('KeyS') || forward
     const side = down('KeyD') - down('KeyA') || strafe
-    if (manual || side) {
-      preview = 0
-      auto = null
-      if (lens.place) {
-        lens.leave()
-        third = false
-        face()
-      }
-    }
-    seconds += dt
+    if (manual || side) auto = null
     const dir = Math.sign(auto === null ? manual : auto - d)
     const speed = auto !== null ? 4.5 : down('ShiftLeft') || down('ShiftRight') ? 5.2 : 3.15
     const start = d
     if (dir) {
-      if (dir !== along) look = false
+      if (dir !== along) {
+        camera.begin(0.75)
+        look = false
+      }
       along = dir
       d = clamp(d + speed * (manual || dir) * dt, 0, route.length)
     }
@@ -681,78 +639,78 @@ export function openSummit(engine, town, title, onExit, notify) {
     if (auto !== null) lateral *= Math.exp(-4 * dt)
     if (auto !== null && (d - auto) * dir >= 0) {
       const i = stops.findIndex((s) => s.d === auto)
-      align(i, true, true)
+      // 玩家已手动拖动、变焦时，保留他选的方向，走到路标只停步。
+      if (look || drag) auto = null
+      else align(i)
     } else if (manual && d !== start && !drag && !manualWalk) face()
     manualWalk = !!manual
-    preview = Math.max(0, preview - dt)
-    if (lens.place && preview === 0) {
-      if (lens.failed) {
-        lens.leave()
-        notify('实景照片暂时无法加载，已切回步道。点「实景」可重试。')
-      } else if (lens.ready) {
-        const framed = lens.render(renderer, aspect, third, reduce ? 0 : dt, id, ownLook)
-        matched = !third && framed
-        return
-      }
-    }
-    railway?.update(seconds)
     const foot = footing(route, d, lateral)
-    if (!look) yaw = foot.facing + (along === -1 ? Math.PI : 0)
+    if (!look) {
+      const target = foot.facing + (along === -1 ? Math.PI : 0)
+      yaw += turn(yaw, target) * (reduce ? 1 : 1 - Math.exp(-7 * dt))
+    }
     const walking = d !== start || !!side
     const bob = reduce || !walking ? 0 : 0.022 * Math.sin(d * 3.4)
-    let view = [foot.x, foot.y + EYE + bob, foot.z, yaw, pitch, fov]
     const i = now()
-    let figure = null
     const portrait = third && i >= 0 && auto === null && !walking
+    const [heading, tilt, field] = camera.sample(dt, yaw, pitch, fov)
+    const blend = reduce ? 1 : 1 - Math.exp(-9 * dt)
+    // 合影时相机沿镜头右轴平移，让出峰尖。人物保留在真实脚下位置，遮挡关系随视点改变。
+    const back = portrait ? 4.55 : 3.55 * Math.cos(clamp(tilt, -0.65, 0.25))
+    const shift = portrait ? sideSign * Math.min(1.28, aspect * 0.98) : 0
+    offset += (shift - offset) * blend
+    retreat += ((third ? back : 0) - retreat) * blend
+    if (!third && retreat < 0.04) {
+      retreat = offset = 0
+    }
+    const lift = portrait ? 1.58 : 1.27 + Math.max(0.62, -Math.sin(tilt) * 3.55)
+    const weight = Math.min(1, retreat / back)
+    const view = [
+      foot.x + Math.sin(heading) * retreat + Math.cos(heading) * offset,
+      foot.y + EYE + bob + (lift - EYE) * weight,
+      foot.z + Math.cos(heading) * retreat - Math.sin(heading) * offset,
+      heading,
+      third && !portrait ? Math.min(-0.14, tilt) : tilt,
+      field,
+    ]
+    let figure = null
     rails.visible = !portrait
-    shade.visible = third
-    if (third) {
+    shade.visible = third && retreat > 1
+    if (shade.visible) {
       const a = route.at(d - 0.55),
         b = route.at(d + 0.55)
-      const slope = Math.atan2(b.y - a.y, Math.hypot(b.x - a.x, b.z - a.z))
       shade.position.set(foot.x, foot.y + 0.035, foot.z)
-      shade.rotation.set(slope, foot.yaw, 0, 'YXZ')
-      const back = portrait ? 4.55 : 3.55 * Math.cos(clamp(pitch, -0.65, 0.25))
-      const y = foot.y + (portrait ? 1.52 : 1.27 + Math.max(0.62, -Math.sin(pitch) * 3.55))
-      view = [
-        foot.x + Math.sin(yaw) * back,
-        y,
-        foot.z + Math.cos(yaw) * back,
-        yaw,
-        portrait ? pitch : Math.min(-0.14, pitch),
-        fov,
-      ]
+      shade.rotation.set(Math.atan2(b.y - a.y, Math.hypot(b.x - a.x, b.z - a.z)), foot.yaw, 0, 'YXZ')
       figure = {
         ...foot,
-        yaw: portrait ? yaw + Math.PI : foot.yaw + (along === -1 ? Math.PI : 0),
+        yaw: portrait
+          ? heading + Math.PI + Math.atan2(offset, retreat)
+          : foot.yaw + (along === -1 ? Math.PI : 0),
         action: walking ? 'walk' : 'idle',
       }
     }
-    matched = !lens.place && !third && i >= 0 && composed(stops[i], view)
-    // 复刻开场时取同一组相机参数并隐藏新增的取景台，避免地板边缘和护栏入镜。
-    const original = matched && i === 3
-    if (
-      original &&
-      d === route.length &&
-      !lateral &&
-      yaw === stops[3].yaw &&
-      pitch === stops[3].pitch &&
-      fov === stops[3].fov
-    )
-      view = postcard(town, route, i)
-    trail.visible = !original
+    matched =
+      !third &&
+      !camera.active &&
+      retreat === 0 &&
+      i >= 0 &&
+      !walking &&
+      auto === null &&
+      composed(stops[i], view)
     paint(view, figure, dt, true)
   }
-  function frame(dt, paint, renderer, aspect, id, ownLook) {
+  function frame(dt, paint, canvas, aspect) {
     if (photo) return
     try {
       const x = down('ArrowRight') - down('ArrowLeft'),
         y = down('ArrowDown') - down('ArrowUp')
       if (x || y) steer(x * dt * 330, y * dt * 330)
+      seconds += dt
+      railway?.update(seconds)
       if (riding) ride(dt, paint)
-      else hikeStep(dt, paint, renderer, aspect, id, ownLook)
+      else hikeStep(dt, paint, aspect)
       hud()
-      if (shooting && (!lens.place || lens.ready)) capture(renderer.domElement, now())
+      if (shooting) capture(canvas, now())
     } catch (error) {
       close()
       console.error(error)

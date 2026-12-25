@@ -1,5 +1,4 @@
 /** @file 从 src 构建浏览器资源和街道碰撞数据。请在项目根目录通过 npm run build 执行。 */
-import { places, attribution } from './src/activities/summit-places.js'
 import { build } from 'esbuild'
 import { gzipSync } from 'node:zlib'
 import { readFile, writeFile, mkdir, rm, copyFile } from 'node:fs/promises'
@@ -35,18 +34,6 @@ async function writeAsset(base, ext, bytes) {
   return '/' + name
 }
 const panoramas = await Promise.all(['spitz', 'tal', 'wald'].map((n) => asset('mountains/' + n)))
-// 实拍只在走到对应机位时请求。归属清单与取景器共用来源，打包时写入实际文件名。
-const scenery = {}
-const credits = [
-  'Alpenlicht | Swiss photo locations',
-  'Individual photo licenses apply separately from the MIT code.',
-]
-for (const place of places.flat()) {
-  const url = await asset('views/' + place.file)
-  scenery[place.file] = url
-  credits.push(url + ' · ' + place.name + '\n' + attribution(place))
-}
-await writeFile('dist/PHOTOGRAPHS.txt', credits.join('\n\n') + '\n')
 const posters = await Promise.all(['lookout', 'bridge', 'rink'].map((n) => asset(n)))
 const cover = await asset('share', '.jpg')
 const tracks = {}
@@ -98,8 +85,6 @@ const res = await build({
   chunkNames: '[name]-[hash]',
   metafile: true,
   define: {
-    // 常量字符串留在按需加载的观景模块，避免打包器把目录提升到首页公共块。
-    SCENERY_JSON: JSON.stringify(JSON.stringify(scenery)),
     POSTERS: JSON.stringify(posters),
     PANORAMAS: JSON.stringify(panoramas),
     CAMERA_GRIDS: JSON.stringify(grids),

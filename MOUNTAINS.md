@@ -1,20 +1,14 @@
-# 瑞士实景与三维步道
+# 雪山远景素材
 
-前三处机位可在实景取景器和三维步道间切换。第四处「小镇原景」复刻游戏开场。三条路线都在游戏中设计，景点间的距离、朝向与海拔不用于实地导航。拍摄方式见[玩家指南](docs/PLAY.md#雪山缆车)。
+三幅远景由图像生成工具制作，压缩为 WebP。它们结合了瑞士不同地区的地貌特征，均无实景拍摄地点。钟楼、住宅、桥、冰场、近处山坡和观光索道由独立三维模型构成。
 
-| 小镇 | 第一处 | 第二处 | 第三处 |
-| --- | --- | --- | --- |
-| 雪峰镇 | [采尔马特暮色](https://commons.wikimedia.org/wiki/File:Matterhorn_at_nightfall.jpg) | [戈尔内格拉特齿轨列车](https://commons.wikimedia.org/wiki/File:Gornergrat_Railway_with_Matterhorn_view.jpg) | [马特洪峰倒影](https://commons.wikimedia.org/wiki/File:Matterhorn_by_the_dawn_of_the_night.jpg) |
-| 霞谷镇 | [劳特布龙嫩瀑布](https://unsplash.com/photos/a-night-time-view-of-a-village-and-mountains-FEyuZ2OV-Yk) | [小夏戴克山口](https://unsplash.com/photos/alpine-hotels-beside-a-ski-slope-with-towering-snow-capped-mountains-bU6FP2dIHcY) | [少女峰日芒](https://unsplash.com/photos/snow-covered-mountain-under-clear-blue-sky-gavHhTYBi5Y) |
-| 松岭镇 | [圣莫里茨湖](https://commons.wikimedia.org/wiki/File:StMoritz.jpg) | [贝尔尼纳铁路](https://commons.wikimedia.org/wiki/File:Berninabahn_Lej_Pitschen_im_Winter.jpg) | [恩加丁湖群](https://commons.wikimedia.org/wiki/File:Sunset_from_Muottas_Muragl.jpg) |
+| 小镇 | 雪景灵感 | 步道前三处机位 |
+| --- | --- | --- |
+| 雪峰镇 | 采尔马特视角的马特洪峰、罗莎峰群的冰川和艾格峰式陡壁 | 采尔马特暮色、戈尔内格拉特齿轨列车、马特洪峰倒影 |
+| 霞谷镇 | 伯尔尼高地、劳特布龙嫩的峭壁与瀑布、夕照中的艾格峰北壁 | 劳特布龙嫩瀑布、小夏戴克山口、少女峰夕照 |
+| 松岭镇 | 恩加丁山谷的冬夜、月光下的针叶林和冰雪覆盖的双峰 | 圣莫里茨湖、贝尔尼纳铁路、恩加丁湖群 |
 
-[实拍素材](src/assets/views)沿用[各摄影师的许可和署名](dist/PHOTOGRAPHS.txt)，与项目代码分开授权。图像缩小并转为 WebP，取景时允许裁切或合成角色。适用 CC BY-SA 4.0 的照片及其改编图像继续使用该许可。分发时请保留相应署名、出处、修改说明和许可链接。预览和下载的 JPG 注释中均有出处。
-
-实拍跨越多个季节。采尔马特的灯火为冬季蓝调时刻，齿轨列车驶过秋季的金松林，夏季湖面映着山尖。劳特布龙嫩的星空下可以看见绿地。部分作者只标注了大致地点，未提供具体拍摄坐标。
-
-## 三维步道的远景
-
-三幅远景由图像生成工具制作，结合瑞士不同地区的地貌特征，压缩为 WebP。近处的木屋、教堂、列车、湖岸和缆车由独立三维模型构成。雪峰镇的湖面复用远山纹理计算倒影，近处的房屋、树木与角色不参与镜面反射。
+三条步道和机位均为游戏设计。从车厢、栈桥到前三处机位，玩家始终能从不同角度看见同一组山体、村落、湖岸和铁路模型。天际线和最远处的雪峰沿用本镇全景，湖面按视线方向模拟远山倒影。第四处「小镇原景」还原游戏开场的相机位置和构图。拍摄方式见[雪山缆车](docs/PLAY.md#雪山缆车)，相机参数见 [summit-route.js](src/activities/summit-route.js)。
 
 以下保留各图的原始生成提示词。英文中的摄影术语描述预期画风。
 

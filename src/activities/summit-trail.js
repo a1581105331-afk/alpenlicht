@@ -1,5 +1,6 @@
 /** @file 沿实测步行轨迹生成雪脊、木桁架、观景平台与山道标记。所有坐标使用小镇世界坐标。 */
 import * as T from 'three'
+import { stationDrop } from './summit-route.js'
 import { groundHeight } from '../world/terrain.js'
 import { spruce } from '../world/spruce.js'
 
@@ -171,7 +172,9 @@ function mountains(group, track, stops, town, rand) {
       const upland = ease((z - 93) / 10) * ease((z - p.z) / 5)
       const flank = mix(-1.16 * rise, 0.44 * Math.min(16, rise) - Math.max(0, rise - 16), upland)
       const ridge = p.y - 0.42 + flank + relief * ease(rise / 7)
-      const y = mix(ground, Math.max(ground, ridge), outer)
+      // 木桥东侧留出索道和上站平台，山坡不高于桥底。
+      const approach = 1 - 0.28 * ease((x - 52) / 12)
+      const y = mix(ground, Math.max(ground, ridge), outer * approach)
       heights.push(y)
       const ice = j > 0 && y - heights[heights.length - cols - 2] > step * 1.55
       const id = land.vertex({ x, y, z }, ice ? 0x8392ac : frost, 0.82 + rand() * 0.19)
@@ -200,7 +203,7 @@ function mountains(group, track, stops, town, rand) {
     const { x, z } = near
       ? point(p, (rand() > 0.5 ? -1 : 1) * (3.25 + rand() * 5))
       : { x: -46 + rand() * 105, z: 72 + rand() * 46 }
-    if (z < 68 || z > 125 || x < left + 3 || x > 85) continue
+    if (x > 61 || z < 68 || z > 125 || x < left + 3 || x > 85) continue
     const rock = rand() < 0.37
     const size = rock ? 0.38 + rand() * 1.4 : near ? 2.1 + rand() * 4.7 : 4.3 + rand() * 6.9
     const radius = rock ? size * 1.2 : size * 0.24
@@ -279,7 +282,7 @@ function structure(track, wood, town) {
           beam(timber, lower, upper, 0.19)
         }
       }
-      if (lower.z > 65.6 && (!last || span || p.gap < 2.2)) {
+      if (lower.z > 65.6 && (!last || span || p.gap < 2.2 || (p.x > 51 && i % 2 === 0))) {
         const y = groundHeight(lower.x, lower.z, town)
         const ground = lower.clone().setY(y - 0.2)
         beam(timber, ground, upper, 0.38)
@@ -414,6 +417,7 @@ function railing(track, stops, wood, detail) {
     next = 0,
     which = 1
   for (const p of track) {
+    if (p.d < 7.7) continue
     if (p.d > track.at(-1).d - 0.5) break
     if (last && p.d - last.d < 1.95 && p.gap > 0 && Math.abs(last.width - p.width) < 0.36) continue
     for (const side of sides) {
@@ -522,7 +526,7 @@ function decking(track, lights, detail, town, rand) {
   for (let i = 1; i < track.length; i++) {
     const a = track[i - 1],
       b = track[i]
-    const boards = b.z < 72 || Math.min(a.gap, b.gap) < 3.25
+    const boards = a.x > 45 || b.z < 72 || Math.min(a.gap, b.gap) < 3.25
     const count = boards ? Math.ceil((b.d - a.d) / 0.27) : 1
     const lamp = lights.filter((l) => l.distanceToSquared(a) < 35)
     function lit(p, color, k) {
@@ -562,6 +566,7 @@ function decking(track, lights, detail, town, rand) {
       const inset = boards ? 0.022 : 0
       join(strip((j + inset) / count, 1), strip((j + 1 - inset) / count, boards ? 0.8 : 1))
     }
+    if (b.d < 7.7) continue
     for (const s of sides) {
       function drift(p) {
         const w = 0.27 + Math.sin(p.d * 1.4 + s) * 0.07
@@ -577,7 +582,7 @@ function decking(track, lights, detail, town, rand) {
       join(drift(a), drift(b))
     }
     if (!boards && b.d - a.d > 0.38) print(detail, a, b, i, rand)
-    if (b.gap === 0 || i === 1) emblem(a, b, detail, town)
+    if (b.gap === 0) emblem(a, b, detail, town)
   }
 }
 
@@ -592,7 +597,9 @@ export function createTrail(town, samples, stops) {
   const group = new T.Group()
   let seed = 781 + 71 * town
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+  // 进站段预留车厢底盘净空。在停靠区之后让木桥抬回山脊。
   const track = crossSections(samples, stops)
+  for (const p of track) p.y -= stationDrop(p.d)
   const detail = surface(),
     wood = joinery()
   mountains(group, track, stops, town, rand)
