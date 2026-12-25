@@ -12,3 +12,81 @@ export function dragPitch(startPitch, deltaY, overview) {
   const pitch = startPitch - deltaY * 0.0037
   return overview ? Math.max(-0.61, Math.min(0.28, pitch)) : Math.max(-1.08, Math.min(1.12, pitch))
 }
+
+const mix = (a, b, k) => a + (b - a) * k
+const EYE = 1.68,
+  FOCUS = 2.2
+// 镜头近裁面离镜头约 0.12 米，四周留出同样的空隙才不会切进墙面。
+const GAP = 0.15
+
+/**
+ * 创建街上跟随镜头的状态。镜头从角色眼睛出发，沿一条先升过头顶、再向后退的路径移动。
+ * 退出的长度为 0 时就是第一人称，因此两种视角共用同一套计算，切换和避让都是连续的。
+ *
+ * @returns {{frame: function(Object): Object}} frame 每帧调用一次，返回可复用的镜头姿态，
+ * x、y、z 为世界坐标（米），pitch 为俯仰角（弧度），reach 为镜头沿路径退出的长度（米）。
+ */
+export function chaseCamera() {
+  let reach = 0,
+    aim = 0,
+    hold = 0
+  const view = { x: 0, y: 0, z: 0, pitch: 0, reach: 0 }
+  // 按退出长度计算镜头姿态。瞄准雪球时镜头靠近并移到右肩，避免身体挡住落点。
+  function place(s, { x, y, z, yaw, lift }) {
+    const rise = Math.min(1, s / 0.9),
+      k = rise * rise * (3 - 2 * rise)
+    const pitch = Math.max(-1.25, Math.min(1.12, lift - 0.2 * k * (1 - aim)))
+    // 抬头时只转动视线，镜头仍留在头顶以上，不会钻到角色脚边。
+    const drop = Math.min(pitch, mix(pitch, -0.05, k)),
+      back = Math.cos(drop) * s,
+      side = 0.24 * aim * s
+    view.x = x + Math.sin(yaw) * back + Math.cos(yaw) * side
+    view.y = y + mix(EYE, FOCUS, k) - Math.sin(drop) * s
+    view.z = z + Math.cos(yaw) * back - Math.sin(yaw) * side
+    view.pitch = pitch
+    view.reach = s
+    return view
+  }
+  /**
+   * @param {Object} input 当前帧的角色姿态和环境。
+   * @param {number} input.x 角色东西向坐标，单位为米。
+   * @param {number} input.y 角色脚下的地面高度，单位为米。
+   * @param {number} input.z 角色南北向坐标，单位为米。
+   * @param {number} input.yaw 视线偏航角，单位为弧度。
+   * @param {number} input.lift 视线俯仰角，单位为弧度，正值表示抬头。
+   * @param {boolean} input.third 是否选择第三人称。
+   * @param {boolean} input.aiming 是否正在瞄准雪球。
+   * @param {function(number,number,number):boolean} input.free 查询某点能否放镜头。
+   * @param {number} input.dt 距上一帧的秒数，传入 Infinity 时直接到位。
+   * @returns {Object} 镜头姿态，下次调用会改写同一对象。
+   */
+  function frame(input) {
+    const { yaw, third, aiming, free, dt } = input
+    if (!third && !reach) {
+      aim = 0
+      return place(0, input)
+    }
+    aim += (Number(aiming) - aim) * (1 - Math.exp(-9 * dt))
+    const goal = third ? mix(4.2, 2.7, aim) : 0
+    // 沿路径逐段检查镜头四周，遇到第一处遮挡就停在它前面。
+    const clear = (s) => {
+      const { x, y, z } = place(s, input),
+        u = Math.cos(yaw) * GAP,
+        v = -Math.sin(yaw) * GAP
+      return free(x, y - GAP, z) && free(x, y + GAP, z) && free(x + u, y, z + v) && free(x - u, y, z - v)
+    }
+    let limit = 0
+    while (limit < goal && clear(Math.min(goal, limit + 0.1))) limit = Math.min(goal, limit + 0.1)
+    // 靠近遮挡时立即收回。前方空出来后稍等片刻再退，走过一排路灯时镜头不会反复伸缩。
+    if (limit < Math.min(reach, goal)) {
+      reach = limit
+      hold = 0.35
+    } else if (hold > 0 && limit > reach && dt < Infinity) hold -= dt
+    else {
+      reach = mix(reach, limit, 1 - Math.exp(-(limit > reach ? 3.4 : 11) * dt))
+      if (Math.abs(limit - reach) < 0.01) reach = limit
+    }
+    return place(reach, input)
+  }
+  return { frame }
+}

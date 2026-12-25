@@ -7,7 +7,8 @@ import * as T from 'three'
  * @param {import("three").Scene} scene 道具所属的场景。
  * @param {number} town 小镇编号 0 至 2。
  * @param {Function} canvasMap 由画布绘制函数生成材质贴图。
- * @returns {{start?:Function,tick?:Function,stop?:Function}} 启停及逐帧回调。松岭镇的滑冰由漫游模块处理，返回空对象。
+ * @returns {{start?:Function,tick?:Function,stop?:Function,held?:Function}} 启停及逐帧回调，held 查询是否端着热可可。
+ * 松岭镇的滑冰由漫游模块处理，返回空对象。
  */
 export function festival(scene, town, canvasMap) {
   if (town === 2) return {}
@@ -130,7 +131,8 @@ export function festival(scene, town, canvasMap) {
     elapsed = 0
     root.visible = true
   }
-  function tick(dt, cam) {
+  // figure 是画面里的自己，第一人称时为空，杯子跟随镜头。
+  function tick(dt, cam, figure) {
     if (!root.visible) return
     elapsed += dt
     if (!town) {
@@ -138,16 +140,24 @@ export function festival(scene, town, canvasMap) {
         root.visible = false
         return
       }
-      const down = Math.max(0, 1 - elapsed * 1.65, elapsed - 14)
-      root.position.set(
-        Math.min(0.238, cam.aspect * 0.185),
-        -0.189 - 0.22 * down + 0.002 * Math.sin(4 * elapsed),
-        -0.515
-      )
-      root.position.applyQuaternion(cam.quaternion).add(cam.position)
-      root.quaternion.copy(cam.quaternion)
-      root.rotateX(0.27)
-      root.rotateY(-0.18)
+      if (figure?.mug) {
+        root.position.copy(figure.mugHand)
+        root.position.y += 0.15
+        root.rotation.set(0, figure.yaw + Math.PI, 0)
+        root.scale.setScalar(1.45)
+      } else {
+        const down = Math.max(0, 1 - elapsed * 1.65, elapsed - 14)
+        root.position.set(
+          Math.min(0.238, cam.aspect * 0.185),
+          -0.189 - 0.22 * down + 0.002 * Math.sin(4 * elapsed),
+          -0.515
+        )
+        root.position.applyQuaternion(cam.quaternion).add(cam.position)
+        root.quaternion.copy(cam.quaternion)
+        root.rotateX(0.27)
+        root.rotateY(-0.18)
+        root.scale.setScalar(1)
+      }
       steam.forEach((s, i) => {
         const p = (elapsed * 0.67 + i * 0.153) % 1
         s.material.opacity = 0.23 * (1 - p)
@@ -174,6 +184,7 @@ export function festival(scene, town, canvasMap) {
   return {
     start,
     tick,
+    held: () => !town && root.visible,
     stop: () => {
       root.visible = false
     },

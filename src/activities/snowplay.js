@@ -398,7 +398,16 @@ export function snowPlay({
   function speed() {
     return slow.get(id) > performance.now() ? 0.45 : 1
   }
-  function tick(time, cam, outside, control = null) {
+  /**
+   * 逐帧更新准星、进度、雪球和雪人。
+   * @param {number} time 场景时间，单位秒。
+   * @param {import("three").PerspectiveCamera} cam 当前相机，用于换算标签位置。
+   * @param {boolean} outside 是否正在街上自由活动。
+   * @param {Object|null} control 精确瞄准时的俯仰角与输入方式，未瞄准时为空。
+   * @param {Object|null} figure 第三人称下画出的自己，第一人称时为空。
+   * @returns {void}
+   */
+  function tick(time, cam, outside, control = null, figure = null) {
     const now = nowMs()
     if (!outside) {
       control = null
@@ -482,7 +491,7 @@ export function snowPlay({
       dot(p.x + a * p.vx, p.y + a * p.vy - 6.9 * a * a, p.z + a * p.vz, p.r * (1 - a / 0.65))
     }
     for (const [key] of slow) {
-      const o = people.remote.get(key)
+      const o = key === id ? figure : people.remote.get(key)
       if (o && o.action !== 'ski')
         for (let i = 0; i < 8; i++) {
           const a = i * Math.PI * 0.25 + (reduce ? 0 : time * 2.5)
@@ -507,6 +516,14 @@ export function snowPlay({
     tick,
     cancel,
     hasAmmo: () => !!id && balls > 0 && !work,
+    // 雪人的圆柱外形，r 为半径，h 为高度，单位米，供跟随镜头避让。
+    shapes: () =>
+      [...men.values()].map((m) => ({
+        x: m.x,
+        z: m.z,
+        r: 0.55 * size(m),
+        h: [0, 0.95, 1.4, 1.95][m.stage || 3] * size(m),
+      })),
     end() {
       cancel()
       ended = true

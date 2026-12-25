@@ -389,7 +389,7 @@ export function visitors(scene, heightAt) {
     const { id, x, z, yaw, alt = 0, spin = 0, action } = run
     const coat = palette[style(id)],
       scarf = style(id) % 3 === 2 ? 0xa42623 : 0xffc34c
-    const step = action === 'walk' ? Math.sin(time * 9.7) : 0
+    const step = action === 'walk' ? Math.sin(time * (run.pace || 9.7)) : 0
     const y = heightAt(x, z)
     root.position.set(x, y + 0.012, z)
     root.rotation.set(0, yaw, 0, 'YXZ')
@@ -411,20 +411,21 @@ export function visitors(scene, heightAt) {
       piece(soft, limb, dark, 0, -0.158, 0, 0.136, 0.25, 0.132)
       piece(soft, limb, 0x253956, 0, -0.393, 0, 0.124, 0.22, 0.122, 0)
       piece(soft, limb, leather, 0, -0.53, -0.05, 0.135, 0.119, 0.204)
-      if (s === 1 && run.sparkLit) {
+      // 右手举呲呲花，左手端热可可，两样可以同时拿。
+      if (s === 1 ? run.sparkLit : run.mug) {
         // 从手套位置反求肘部，保证转身时呲呲花仍握在手心。
-        shoulder.set(0.253, waist + 0.438, 0)
+        shoulder.set(s * 0.253, waist + 0.438, 0)
         glove.set(
-          0.403 + 0.058 * Math.sin(time * 2.5),
+          s * (0.403 + 0.058 * Math.sin(time * 2.5)),
           waist + 0.46 + 0.04 * Math.sin(time * 3.9) + step * 0.026,
           -0.438
         )
-        joint(elbow, shoulder, glove, 0.271, 0.39, -1, 0)
+        joint(elbow, shoulder, glove, 0.271, s * 0.39, -1, 0)
         segment(shoulder, elbow, coat, 0.126)
         segment(elbow, glove, coat, 0.112)
         piece(soft, shaft, cream, 0, 0.047, 0, 0.118, 0.05, 0.123)
         oval(0xd22637, glove.x, glove.y, glove.z, 0.109, 0.122, 0.117)
-        oval(0xf14141, glove.x - 0.076, glove.y + 0.047, glove.z + 0.041, 0.055, 0.067, 0.072)
+        oval(0xf14141, glove.x - s * 0.076, glove.y + 0.047, glove.z + 0.041, 0.055, 0.067, 0.072)
         if (close)
           for (let j = 0; j < 3; j++)
             piece(
@@ -440,9 +441,10 @@ export function visitors(scene, heightAt) {
               0,
               (j * Math.PI) / 3
             )
-        run.sparkHand ??= new T.Vector3()
-        run.sparkHand.copy(glove).applyMatrix4(root.matrix)
-        run.sparkVisible = true
+        const grip = s === 1 ? 'sparkHand' : 'mugHand'
+        run[grip] ??= new T.Vector3()
+        run[grip].copy(glove).applyMatrix4(root.matrix)
+        if (s === 1) run.sparkVisible = true
         continue
       }
       limb.position.set(s * 0.265, waist + 0.44, 0)
@@ -472,13 +474,14 @@ export function visitors(scene, heightAt) {
   const carrot = pool(new T.ConeGeometry(1, 1, 10), 8),
     cap = pool(new T.CylinderGeometry(0.97, 1, 1, 18), 90)
   const facing = guides.map(({ x, z, at }) => Math.atan2(x - at[0], z - at[1]))
-  function snowman(g, i, cam, time, dt) {
-    const { x, z, at, tone: scarf, hat } = g,
-      dist = Math.hypot(cam.position.x - x, cam.position.z - z)
-    if (dist > 68) return
+  // viewer 是走在街上的玩家本人。第三人称时雪人看向玩家，而不是玩家身后的镜头。
+  function snowman(g, i, cam, time, dt, viewer) {
+    const { x, z, at, tone: scarf, hat } = g
+    if (Math.hypot(cam.position.x - x, cam.position.z - z) > 68) return
     const elevation = heightAt(x, z),
-      close = dist < 6.7 && cam.position.y - elevation < 3.1
-    const a = close ? Math.atan2(x - cam.position.x, z - cam.position.z) : Math.atan2(x - at[0], z - at[1])
+      eye = viewer || cam.position
+    const close = Math.hypot(eye.x - x, eye.z - z) < 6.7 && (!!viewer || cam.position.y - elevation < 3.1)
+    const a = close ? Math.atan2(x - eye.x, z - eye.z) : Math.atan2(x - at[0], z - at[1])
     facing[i] = spinTo(facing[i], a, 1 - Math.exp(-dt * 5))
     root.position.set(x, elevation, z)
     root.rotation.set(0, facing[i], 0)
@@ -582,9 +585,10 @@ export function visitors(scene, heightAt) {
   }
   function draw(dt, time, cam, local, litRemote) {
     soft.count = hard.count = cap.count = carrot.count = boards.count = shadows.count = 0
-    guides.forEach((g, i) => snowman(g, i, cam, time, dt))
+    const walker = local && local.action !== 'ski' ? local : null
+    guides.forEach((g, i) => snowman(g, i, cam, time, dt, walker))
     if (local) person(local, time, true, dt)
-    else flex.id = null
+    if (!local || walker) flex.id = null
     const a = 1 - Math.exp(-dt * 13)
     for (const p of remote.values()) {
       const b = p.goal

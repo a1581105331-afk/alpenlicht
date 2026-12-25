@@ -71,7 +71,7 @@ function garland({ THREE: T, ball, box, halo, material }, g, x, z, h) {
  * @param {number[][]} options.shade 地面阴影的参数列表。
  * @param {function():number} options.rand 返回 [0, 1) 的伪随机数生成器。
  * @param {Function} options.heightAt 按世界坐标 x、z 查询树根高度。
- * @returns {void} 直接更新传入的场景和登记表。
+ * @returns {import('three').InstancedMesh[]} 已加入场景的树林批次，供镜头避让取样。
  */
 export function plantForest({ K, scene, occupied, scenery, trees, obstacle, shade, rand, heightAt }) {
   const { THREE: T, town } = K
@@ -138,6 +138,7 @@ export function plantForest({ K, scene, occupied, scenery, trees, obstacle, shad
       plant(x, z, 3.9 + rand() * 6.7, false, k < 12 ? 2 : 1)
     }
   const cache = new Map(),
+    meshes = [],
     stats = { trees: 0, faces: 0, draws: 0 }
   for (const { slots, variant, detail, festive } of groups.values()) {
     if (!cache.has(variant)) cache.set(variant, spruce(T, 4567 + variant * 71, detail, festive))
@@ -150,6 +151,8 @@ export function plantForest({ K, scene, occupied, scenery, trees, obstacle, shad
     stats.faces += (slots.length * geo.index.count) / 3
     stats.draws++
     scene.add(mesh)
+    meshes.push(mesh)
   }
   scene.userData.forest = stats
+  return meshes
 }

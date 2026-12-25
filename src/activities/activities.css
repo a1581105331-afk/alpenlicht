@@ -27,7 +27,7 @@
   right: auto;
   font-size: 15px;
 }
-#world.racing :is(.top, #help, #keychain, #near, .paths, .keys, #company, #present, #parcel) {
+#world.racing :is(.top, #help, #keychain, #perspective, #near, .paths, .keys, #company, #present, #parcel) {
   display: none;
 }
 #race .timing {

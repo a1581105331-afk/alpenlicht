@@ -16,9 +16,23 @@ import { makeWorld, canvasMap } from './world.js'
 import { districts } from './districts.js'
 import { festival } from '../activities/events.js'
 import { doorAt, navigatorFor } from './paths.js'
-import { dragPitch } from './camera.js'
+import { chaseCamera, dragPitch } from './camera.js'
+import { solidsFor } from './solids.js'
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const nearAngle = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
+// 镜头离角色不足这个长度（米）时会贴进帽子里，此时按第一人称显示。
+const BODY = 0.75
+const VIEW_KEY = 'alpenlicht-view'
+// 滑冰进度 0 至 1 换算成 8 字路线的参数角，起步和收尾较慢。
+const skateAngle = (skate) => 2 * Math.PI * (skate - Math.sin(2 * Math.PI * skate) * 0.105)
+// 浏览器禁用本地存储时，视角选择只在当前页面有效。
+function savedView() {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'third'
+  } catch {
+    return false
+  }
+}
 function batchLights(group) {
   const centers = [],
     dims = [],
@@ -173,6 +187,15 @@ export function walk({
     lastT = 0,
     time = 0,
     res = 1.4
+  let third = savedView(),
+    chase = chaseCamera(),
+    solids = null,
+    settle = true,
+    shown = 0,
+    turn = 0,
+    round = []
+  const self = { spin: 0 },
+    posts = guides.map(({ x, z }) => ({ x, z, r: 0.55, h: 2.4 }))
   const tags = document.getElementById('nametags'),
     point = new T.Vector3()
   const signs = guides.map(({ name, role }, i) => {
@@ -184,6 +207,7 @@ export function walk({
     document.getElementById('onFoot').appendChild(tag)
     return tag
   })
+  const perspective = document.getElementById('perspective')
   const spark = document.getElementById('spark'),
     sparkName = document.getElementById('sparkName')
   const litHands = new Map(),
@@ -283,6 +307,7 @@ export function walk({
       renderer.renderLists.dispose()
     }
     pendingLight = null
+    solids = null
     town = getTown()
     district = districts[town]
     w = makeWorld(town, (i, k) => 4 * i + k !== pendingLight?.id && lit(i, k))
@@ -321,6 +346,8 @@ export function walk({
     marker.rotation.x = -Math.PI / 2
     marker.visible = false
     w.scene.add(marker)
+    // 上次选了第三人称时，把取样并入切镇的加载过程，进街时不会停顿。
+    if (third) solids = solidsFor(w.solids(), w.heightAt)
     view()
   }
   function relight(changes) {
@@ -342,6 +369,73 @@ export function walk({
       cam.fov = F
       cam.updateProjectionMatrix()
     }
+  }
+  // 雪人随时会堆起或散开，不写入占用格，按直立的圆柱单独避让。
+  function roomy(x, y, z) {
+    if (!solids.free(x, y, z)) return false
+    for (const o of round) if (Math.hypot(x - o.x, z - o.z) < o.r && y < o.top) return false
+    return true
+  }
+  /**
+   * 计算街上的镜头姿态。第一人称时镜头就在角色眼睛处，与移动逻辑共用同一组坐标。
+   * @param {number} dt 距上一帧的秒数，0 表示只读取当前姿态。
+   * @returns {Object} chaseCamera 给出的可复用姿态。
+   */
+  function follow(dt) {
+    if (third) {
+      solids ??= solidsFor(w.solids(), w.heightAt)
+      round = [...posts, ...snow.shapes()]
+        .filter((o) => Math.hypot(o.x - px, o.z - py) < 6)
+        .map((o) => ({ ...o, top: w.heightAt(o.x, o.z) + o.h }))
+    }
+    const shot = chase.frame({
+      x: px,
+      y: w.heightAt(px, py),
+      z: py,
+      yaw: heading,
+      lift,
+      third,
+      aiming: throwing.aiming(),
+      free: roomy,
+      dt: settle ? Infinity : dt,
+    })
+    settle = false
+    shown = shot.reach
+    return shot
+  }
+  function paintView() {
+    perspective.classList.toggle('live', third)
+    perspective.setAttribute('aria-pressed', third)
+  }
+  function switchView() {
+    if (race || sky) return
+    if (fly !== null) enter(true)
+    third = !third
+    if (reduce) settle = true
+    try {
+      localStorage.setItem(VIEW_KEY, third ? 'third' : 'first')
+    } catch {
+      // 无法保存时仍切换本次视角。
+    }
+    paintView()
+  }
+  // 供人物模块绘制自己。镜头贴近眼睛时返回空值，避免看到帽子内侧。
+  function ownFigure(dt, sparkLit) {
+    if (run) return { ...run, id: identity, action: 'ski', alt: run.altitude }
+    if (sky || shown < BODY) return null
+    // 滑冰时视线朝向钟楼，身体顺着 8 字路线转动。同镇玩家收到的朝向不变。
+    const angle = skate === null ? 0 : skateAngle(skate)
+    const glide = skate === null ? 0 : Math.atan2(-4.4 * Math.cos(2 * angle), 4 * Math.sin(angle)) - heading
+    turn += nearAngle(turn, glide) * (1 - Math.exp(-9 * dt))
+    self.id = identity
+    self.x = px
+    self.z = py
+    self.yaw = heading + turn
+    self.action = walking ? 'walk' : 'idle'
+    self.pace = skate === null ? undefined : 3.6
+    self.sparkLit = sparkLit
+    self.mug = !!activity.held?.()
+    return self
   }
   function resize() {
     const { clientWidth: x, clientHeight: y } = canvas
@@ -383,6 +477,8 @@ export function walk({
     px = x
     py = z
     activity.stop?.()
+    settle = true
+    shown = 0
     setCamera(...district.view)
     onMode(true)
     onNear(-1)
@@ -416,6 +512,7 @@ export function walk({
       }
     }
     fly = instant || reduce ? null : 0
+    settle = true
     onMode(false)
   }
   function tour(to, then) {
@@ -518,6 +615,7 @@ export function walk({
       heading = a
       lift = i === 1 ? 0.592 : 0.47
     }
+    settle = true
     if (!reduce && firstLight) {
       pendingLight = { id, at: time + 0.55 }
       relight([i])
@@ -543,13 +641,14 @@ export function walk({
     if (group && cloud !== group && !sky && !race) {
       const scale = cam.aspect < 0.85 ? 0.39 : 0.47
       const distance = cam.aspect < 0.85 ? 22 : 18
-      const elevation = clamp(lift + 0.32, 0.22, 0.53)
+      const { x, y, z, pitch } = follow(0)
+      const elevation = clamp(pitch + 0.32, 0.22, 0.53)
       group.scale.setScalar(scale)
       group.rotation.y = heading
       group.position.set(
-        px - Math.sin(heading) * distance,
-        cam.position.y + Math.tan(elevation) * distance - 26 * scale,
-        py - Math.cos(heading) * distance
+        x - Math.sin(heading) * distance,
+        y + Math.tan(elevation) * distance - 26 * scale,
+        z - Math.cos(heading) * distance
       )
     }
     cloud = group
@@ -716,6 +815,10 @@ export function walk({
       if (throwing.key(e)) return
       if (!throwing.held() && snow.key(e)) return
     }
+    if (e.code === 'KeyV' && !e.repeat) {
+      switchView()
+      return
+    }
     if (!race && !sky && e.code === 'KeyM' && !e.repeat) {
       document.querySelector('[data-go="map"]').click()
       return
@@ -802,6 +905,7 @@ export function walk({
     heading = Math.PI
     lift = 0.1
     near = -2
+    settle = true
   }
   function skiStep(dt) {
     accum += dt
@@ -868,12 +972,13 @@ export function walk({
       const v = Math.min(fly, 1),
         u = v * v * (3 - 2 * v)
       const [x, y, z, yaw, pitch, fov] = district.view
+      const to = follow(dt)
       setCamera(
-        x + (px - x) * u,
-        y + (1.68 - y) * u,
-        z + (py - z) * u,
+        x + (to.x - x) * u,
+        y + (to.y - y) * u,
+        z + (to.z - z) * u,
         yaw + (heading - yaw) * u,
-        pitch + (lift - pitch) * u,
+        pitch + (to.pitch - pitch) * u,
         fov + (65 - fov) * u
       )
       if (v >= 1) fly = null
@@ -902,7 +1007,7 @@ export function walk({
       if (nav.open(px, py + vz)) py += vz
     } else if (skate !== null) {
       skate = Math.min(1, skate + travel / 8.5)
-      const angle = 2 * Math.PI * (skate - Math.sin(2 * Math.PI * skate) * 0.105)
+      const angle = skateAngle(skate)
       px = 2.2 * Math.sin(2 * angle)
       py = 11.7 + 4 * Math.cos(angle)
       heading = 0.21 * Math.sin(2 * angle)
@@ -930,8 +1035,10 @@ export function walk({
       }
     }
     walking = !!(vx || vz || skate !== null)
-    const bob = !reduce && (vx || vz) ? Math.sin(time * 10) * 0.025 : 0
-    setCamera(px, 1.68 + w.heightAt(px, py) + bob, py, heading, lift, 65)
+    const { x, y, z, pitch, reach } = follow(dt)
+    // 第三人称能看到角色迈步，镜头不再跟着起伏。
+    const bob = !reduce && !reach && (vx || vz) ? Math.sin(time * 10) * 0.025 : 0
+    setCamera(x, y + bob, z, heading, pitch, 65)
     let target = -1
     for (let i = 0; i < 6; i++) {
       const [x, z] = doorAt(i, town)
@@ -999,15 +1106,12 @@ export function walk({
     }
     w.panorama.position.copy(cam.position)
     w.sky.position.copy(cam.position)
-    activity.tick?.(dt, cam)
-    people.draw(
-      dt,
-      reduce ? 1 : time,
-      cam,
-      run && { ...run, id: identity, action: 'ski', alt: run.altitude },
-      litRemote
-    )
-    sparks.tick(time, cam, handLit, litRemote)
+    const figure = ownFigure(dt, handLit)
+    people.draw(dt, reduce ? 1 : time, cam, figure, litRemote)
+    activity.tick?.(dt, cam, figure)
+    // 看得到自己时，呲呲花画在角色手里，否则画在镜头前。
+    if (handLit && figure) litRemote.push(figure)
+    sparks.tick(time, cam, handLit && !figure, litRemote)
     const next =
       !race && !sky && fly === null
         ? friends().find((p) => p.distance <= 5 && p.action !== 'ski' && nav.clear([px, py], [p.x, p.z]))
@@ -1022,12 +1126,14 @@ export function walk({
       time,
       cam,
       !sky && fly === null && !race,
-      throwing.aiming() ? { pitch: lift, keys: throwing.source() === 'Space' } : null
+      throwing.aiming() ? { pitch: lift, keys: throwing.source() === 'Space' } : null,
+      figure
     )
     renderer.render(w.scene, cam)
     labelPeople()
   }
   window.addEventListener('resize', resize)
+  paintView()
   resize()
   regenerate()
   requestAnimationFrame(render)
@@ -1065,6 +1171,7 @@ export function walk({
     enter,
     visit,
     stop,
+    switchView,
     fire,
     fireEvent,
     celebrate,
