@@ -24,10 +24,11 @@ export const canStroll = () => !failed
  * @param {number} options.building 楼栋编号。
  * @param {string} options.id 玩家的临时旅人标识。
  * @param {function(string):void} options.notify 展示操作提示。
+ * @param {?Function} options.bake 房主在餐桌旁使用烘焙台。
  * @param {Function} options.onLeave 回到平面小屋后调用。
  * @returns {function():void} 停止 3D 房间并恢复平面小屋，可重复调用。
  */
-export function openStroll({ root, title, owned, pieces, theme, building, id, notify, onLeave }) {
+export function openStroll({ root, title, owned, pieces, theme, building, id, notify, bake, onLeave }) {
   const parent = root.parentElement,
     scroll = parent.scrollTop
   const old = [...root.children].filter((node) => !node.hidden)
@@ -48,7 +49,10 @@ export function openStroll({ root, title, owned, pieces, theme, building, id, no
    </button>
    ${owned ? `<button type="button" class="walk-dress" data-do="dress" title="换外套、围巾和帽子">${HANGER}<span>衣柜</span></button>` : ''}
    <div class="walk-stick" aria-hidden="true"><span></span></div>
-   <p class="walk-hint">拖动看四周，点地面走过去，点摆件走近看</p>
+   <button type="button" class="walk-interact" aria-keyshortcuts="E" aria-expanded="false" aria-controls="walk-items" hidden>家具互动</button>
+   <div class="walk-objects" id="walk-items" role="group" aria-label="家具互动" hidden></div>
+   <div class="walk-story" hidden><strong>雪夜的红手套</strong><p aria-live="polite"></p><button type="button">下一页</button></div>
+   <p class="walk-hint">拖动环顾，点地面走动，点家具互动</p>
    <div class="walk-cover" role="status">正在推开小屋的门…</div>
   </div>`
   for (const node of old) node.hidden = true
@@ -85,7 +89,16 @@ export function openStroll({ root, title, owned, pieces, theme, building, id, no
     }
     if (!open) return
     try {
-      const end = await module.walkRoom({ stage: panel, pieces, theme, building, id, onBreak: giveUp })
+      const end = await module.walkRoom({
+        stage: panel,
+        pieces,
+        theme,
+        building,
+        id,
+        notify,
+        bake,
+        onBreak: giveUp,
+      })
       if (!open) return end()
       stop = end
       failed = false

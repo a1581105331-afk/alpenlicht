@@ -1,0 +1,126 @@
+/* 望远镜仅接管屋内画面，标题栏保留原有入口。 */
+#room .telescope {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  isolation: isolate;
+  container-type: size;
+  overflow: hidden;
+  outline: none;
+  background: radial-gradient(ellipse at center, #152238 0%, #070d18 58%, #020408 100%);
+  color: #ffe9bc;
+  font-size: 14px;
+  touch-action: none;
+}
+#room .scope-lens {
+  position: relative;
+  width: min(88vw, calc(100vh - 194px));
+  width: min(88cqw, 87cqh);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  overflow: hidden;
+  box-shadow:
+    0 0 0 2px #d2b680,
+    0 0 0 6px #463523,
+    0 0 0 7px #8c7752,
+    0 0 0 14px #121b28,
+    0 0 0 15px #ffffff1a,
+    0 8px 36px 21px #0009;
+}
+#room .scope-lens canvas {
+  position: absolute;
+  inset: 0;
+}
+#room .scope-lens::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(circle closest-side, transparent 63%, #02102024 86%, #0009 100%);
+}
+#room .scope-title,
+#room .scope-close,
+#room .scope-nav,
+#room .scope-zoom {
+  position: absolute;
+  z-index: 1;
+}
+#room .scope-title,
+#room .scope-close {
+  top: 16px;
+}
+#room .scope-nav,
+#room .scope-zoom {
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  align-items: center;
+}
+#room .scope-title,
+#room .scope-nav {
+  left: calc(18px + env(safe-area-inset-left, 0px));
+}
+#room .scope-close,
+#room .scope-zoom {
+  right: calc(18px + env(safe-area-inset-right, 0px));
+}
+#room .scope-title {
+  font:
+    600 18px/1.25 'Songti SC',
+    serif;
+  letter-spacing: 0.12em;
+  pointer-events: none;
+}
+#room .scope-title span {
+  display: block;
+  margin-top: 5px;
+  color: #acc5de;
+  font: 12px/1.4 sans-serif;
+  letter-spacing: 0.03em;
+}
+#room .telescope .scope-close,
+#room .scope-nav,
+#room .scope-zoom {
+  background: #132138e8;
+  border: 1px solid #f7dca459;
+  border-radius: 30px;
+}
+#room .telescope button {
+  min-height: 42px;
+  min-width: 42px;
+  border-radius: 30px;
+  font-size: 21px;
+}
+#room .telescope :is(.scope-close, .scope-name) {
+  padding-inline: 13px;
+  font-size: 14px;
+}
+#room .scope-zoom output {
+  min-width: 40px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+#room .telescope button:enabled:hover {
+  background: #fff2c22b;
+}
+@container (max-width: 680px) and (max-aspect-ratio: 2/1) {
+  #room .scope-lens {
+    width: min(87cqw, calc(100cqh - 146px));
+  }
+}
+@container (max-width: 490px) {
+  #room .scope-title,
+  #room .scope-nav {
+    left: 10px;
+  }
+  #room .scope-close,
+  #room .scope-zoom {
+    right: 10px;
+  }
+  #room .telescope .scope-name {
+    padding-inline: 7px;
+  }
+}

@@ -4,9 +4,12 @@ import * as T from 'three'
 import { visitors } from '../world/visitors.js'
 import { chaseCamera, dragPitch, BODY } from '../world/camera.js'
 import { thirdPerson, chooseView } from '../world/view.js'
+import { roomActions } from './room-use.js'
 import { ownLook } from '../world/closet.js'
 import { drawShell } from './room-shell.js'
-import { SPACE, roomPaths, blockedWalls, wallOpacity } from './room-space.js'
+import { planFor } from './room-plan.js'
+import { structure } from './room-structure.js'
+import { roomPaths, blockedWalls, wallOpacity } from './room-space.js'
 import { paint, textureOf, buildCards } from './room-cards.js'
 
 const TURN = 1.65,
@@ -16,36 +19,50 @@ const TURN = 1.65,
 const NIGHT = new T.Color(0x0c1a30)
 const nearAngle = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
 
+/**
+ * 将滚轮和触控板的行、页或像素增量换算成纵向拖动距离，限制单次转动幅度。
+ * @param {WheelEvent} event 画布收到的滚动事件。
+ * @param {number} height 画布的可见高度，单位为像素。
+ * @returns {number} 向上为负，纯横向手势返回零。
+ */
+export function roomWheel({ deltaMode, deltaX, deltaY }, height) {
+  if (!deltaY || Math.abs(deltaX) > Math.abs(deltaY)) return 0
+  const unit = deltaMode === 1 ? 16 : deltaMode === 2 ? height : 1
+  return Math.min(100, Math.max(-100, deltaY * unit)) * 0.45
+}
+
+// 第三人称围绕上半身转动，第一人称从角色的眼睛向外看。
+function seatCamera(seat, heading, lift) {
+  const { x, y, z, first, scale } = seat
+  const reach = first ? 0 : scale * 2.8
+  const pitch = first ? lift : Math.min(0.17, Math.max(-0.85, lift))
+  const back = Math.cos(pitch) * reach
+  return {
+    x: x + Math.sin(heading) * back,
+    z: z + Math.cos(heading) * back,
+    y: y + (first ? 0.96 : 0.64) * scale - Math.sin(pitch) * reach,
+    pitch,
+    reach,
+  }
+}
+
 // 五面墙和地面。墙面始终按半透明材质绘制，镜头退到墙外时只需调整不透明度。
-async function buildShell(theme, building) {
-  const { width: w, height: h, depth: d } = SPACE,
+async function buildShell(theme, building, plan) {
+  const { width: w, height: h, depth: d, ridge } = plan,
     art = drawShell(theme, building)
+  // 扩大实际通行面积时限制墙面贴图长边，避免移动设备显存占用随面积翻倍。
   const sheets = await Promise.all(
     [
-      ['sky', w, h, 1.5],
-      ['back', w, h, 2],
-      ['front', w, h, 1.5],
-      ['side', d, h, 1.5],
-      ['ceiling', w, d, 1],
-      ['floor', w, d, 2],
-    ].map(async ([name, x, y, k]) => [name, textureOf(await paint(art[name], x * 100 * k, y * 100 * k))])
+      ['sky', 7.6, h, 1140],
+      ['back', w, h + ridge, 1536],
+      ['front', w, h + ridge, 1152],
+      ['side', d, h, 1152],
+      ['ceiling', 7.6, 6.4, 760],
+      ['floor', 7.6, 6.4, 1520],
+    ].map(async ([name, x, y, pixels]) => [name, textureOf(await paint(art[name], pixels, (pixels * y) / x))])
   )
-  const maps = Object.fromEntries(sheets),
-    group = new T.Group(),
-    walls = []
-  const plane = (map, x, y, at, turn, name) => {
-    const material = new T.MeshBasicMaterial({
-      map,
-      side: T.DoubleSide,
-      transparent: !!name,
-      forceSinglePass: true,
-    })
-    const mesh = new T.Mesh(new T.PlaneGeometry(x, y), material)
-    mesh.position.set(...at)
-    mesh.rotation.set(...turn)
-    if (name) walls.push({ name, mesh, material, level: 1 })
-    group.add(mesh)
-  }
+  const maps = Object.fromEntries(sheets)
+  const { group, walls, floor } = structure(plan, building, maps)
   // 将窗景沿四周镜像拼接，地平线贴近雪地，远山不随角色移动产生视差。
   maps.sky.wrapS = T.MirroredRepeatWrapping
   maps.sky.repeat.set(4, 4.6)
@@ -55,14 +72,7 @@ async function buildShell(theme, building) {
     new T.MeshBasicMaterial({ map: maps.sky, side: T.BackSide, color: 0x9fb3d3 })
   )
   group.add(sky)
-  const r = Math.PI / 2
-  plane(maps.floor, w, d, [0, 0, 0], [-r, 0, 0])
-  plane(maps.ceiling, w, d, [0, h, 0], [r, 0, 0], 'ceiling')
-  plane(maps.back, w, h, [0, h / 2, -d / 2], [0, 0, 0], 'back')
-  plane(maps.front, w, h, [0, h / 2, d / 2], [0, 2 * r, 0], 'front')
-  plane(maps.side, d, h, [-w / 2, h / 2, 0], [0, r, 0], 'left')
-  plane(maps.side, d, h, [w / 2, h / 2, 0], [0, -r, 0], 'right')
-  return { group, walls, sky }
+  return { group, walls, floor, sky }
 }
 
 // 镜头退到墙外时看得到的雪地，向四周渐渐没入夜色。
@@ -78,14 +88,22 @@ function snowfield() {
   return mesh
 }
 
-function release(scene) {
+/**
+ * 释放本次漫游的几何体、材质、贴图和阴影。相同摆件共享的资源只回收一次。
+ * @param {T.Scene} scene 即将退出的房间。
+ * @returns {void}
+ */
+export function release(scene) {
+  const resources = new Set()
   scene.traverse((o) => {
-    o.geometry?.dispose()
+    if (o.isDirectionalLight) o.shadow.dispose()
+    if (o.geometry) resources.add(o.geometry)
     if (o.isInstancedMesh) o.dispose()
     if (!o.material) return
-    o.material.map?.dispose()
-    o.material.dispose()
+    if (o.material.map) resources.add(o.material.map)
+    resources.add(o.material)
   })
+  for (const resource of resources) resource.dispose()
 }
 
 /**
@@ -96,13 +114,16 @@ function release(scene) {
  * @param {number} options.theme 配色主题编号。
  * @param {number} options.building 楼栋编号。
  * @param {string} options.id 玩家的临时旅人标识，决定外套颜色，与街上一致。
+ * @param {function(string):void} options.notify 操作反馈。
+ * @param {?Function} options.bake 打开烘焙台。
  * @param {function(string):void} options.onBreak 显卡中断等原因无法继续时调用。
  * @returns {Promise<function():void>} 离开房间时调用，停止渲染并释放资源。
  * @throws {Error} 浏览器无法使用 WebGL，或墙面插画读取失败。
  */
-export async function walkRoom({ stage, pieces, theme, building, id, onBreak }) {
+export async function walkRoom({ stage, pieces, theme, building, id, notify, bake, onBreak }) {
   // 先等插画就绪。途中已离开小屋或墙面加载失败时，不向浏览器申请 WebGL 上下文。
-  const [shell, cards] = await Promise.all([buildShell(theme, building), buildCards(pieces)])
+  const plan = planFor(building)
+  const [shell, cards] = await Promise.all([buildShell(theme, building, plan), buildCards(pieces, plan)])
   if (!stage.isConnected) return () => {}
   const canvas = stage.querySelector('canvas'),
     stick = stage.querySelector('.walk-stick'),
@@ -111,10 +132,38 @@ export async function walkRoom({ stage, pieces, theme, building, id, onBreak }) 
   const scene = new T.Scene(),
     cam = new T.PerspectiveCamera(65, 1, 0.1, 60)
   scene.background = NIGHT
-  scene.add(snowfield(), shell.group, cards.group, new T.HemisphereLight(0xfff0dc, 0xb0765c, 2.1))
-  const lamp = new T.DirectionalLight(0xffdcb0, 1.5)
-  lamp.position.set(2.5, 5, 4)
-  scene.add(lamp)
+  scene.add(snowfield(), shell.group, cards.group, new T.HemisphereLight(0xffedcd, 0xaa6448, 1.94))
+  const lamp = new T.DirectionalLight(0xffd6a6, 1.68)
+  lamp.position.set(3.5, 8, 4)
+  lamp.castShadow = true
+  const reach = Math.hypot(plan.width, plan.depth) / 2 + 0.4
+  Object.assign(lamp.shadow.camera, {
+    left: -reach,
+    right: reach,
+    bottom: -reach,
+    top: reach,
+    near: 0.1,
+    far: 22,
+  })
+  lamp.shadow.camera.updateProjectionMatrix()
+  lamp.shadow.mapSize.set(1024, 1024)
+  lamp.shadow.bias = -0.0004
+  lamp.shadow.normalBias = 0.013
+  lamp.shadow.radius = 2.5
+  // 房内的摆件不会移动。入屋时只算一次投影，漫游和转头不重复渲染阴影贴图。
+  const shade = new T.Mesh(
+    shell.floor.geometry,
+    new T.ShadowMaterial({
+      side: T.DoubleSide,
+      forceSinglePass: true,
+      color: 0x20162e,
+      opacity: 0.32,
+      depthWrite: false,
+    })
+  )
+  shade.position.y = 0.035
+  shade.receiveShadow = true
+  scene.add(lamp, shade)
   const marker = new T.Mesh(
     new T.RingGeometry(0.17, 0.215, 40),
     new T.MeshBasicMaterial({ color: 0xffdc8d, transparent: true, depthWrite: false })
@@ -125,7 +174,7 @@ export async function walkRoom({ stage, pieces, theme, building, id, onBreak }) 
   scene.add(marker)
 
   const people = visitors(scene, () => 0, []),
-    paths = roomPaths(cards.spots),
+    paths = roomPaths(cards.spots, plan),
     chase = chaseCamera(),
     ray = new T.Raycaster(),
     reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -173,25 +222,42 @@ export async function walkRoom({ stage, pieces, theme, building, id, onBreak }) 
     stick.firstElementChild.style.transform = ''
   }
   function paintView() {
-    const third = thirdPerson()
+    const third = actions.seat ? !actions.seat.first : thirdPerson()
     toggle.classList.toggle('live', third)
     toggle.setAttribute('aria-pressed', third)
     // 与街道按钮一致，文字显示接下来能切换到的视角。
     toggle.querySelector('span').textContent = third ? '第一人称' : '第三人称'
   }
   function switchView() {
-    chooseView(!thirdPerson())
+    if (actions.seat) {
+      actions.seat.first = !actions.seat.first
+      heading = actions.seat.first ? actions.seat.yaw : actions.seat.spot.yaw + 0.25
+      lift = -0.18
+    } else chooseView(!thirdPerson())
     if (reduce) settle = true
     paintView()
   }
+  function lookAt(spot) {
+    heading = Math.atan2(px - spot.x, pz - spot.z)
+    lift = Math.atan2(spot.y - 1.68, Math.hypot(px - spot.x, pz - spot.z)) * 0.6
+  }
   function goTo(x, z, look) {
     const to = paths.near(x, z)
-    route = Math.hypot(to[0] - px, to[1] - pz) < 0.12 ? [] : paths.route([px, pz], to)
+    const close = Math.hypot(to[0] - px, to[1] - pz) < 0.12
+    route = close ? [] : paths.route([px, pz], to)
+    if (!close && !route.length) {
+      halt()
+      notify('这里被挡住了，换个位置试试。')
+      return
+    }
     arrive = look
     marker.position.x = to[0]
     marker.position.z = to[1]
     marker.visible = route.length > 0
-    if (!route.length) look?.()
+    if (close) {
+      halt()
+      look?.()
+    }
   }
   // 点摆件会走到它跟前看，点地面或墙会走到最近的空地。
   function tap(x, y) {
@@ -201,32 +267,58 @@ export async function walkRoom({ stage, pieces, theme, building, id, onBreak }) 
       cam
     )
     const spot = cards.pick(ray)
+    if (actions.use(spot)) return
+    actions.leave()
     if (spot && spot.kind !== 'rug') {
       const away = spot.kind === 'wall' ? 2 : 1.25 + spot.rise * 0.6
-      goTo(spot.x, spot.z + away, () => {
-        heading = Math.atan2(px - spot.x, pz - spot.z)
-        lift = Math.atan2(spot.y - 1.68, Math.hypot(px - spot.x, pz - spot.z)) * 0.6
-      })
+      goTo(spot.x, spot.z + (spot.depth || 0) + away, () => lookAt(spot))
+      return
+    }
+    const floor = ray.intersectObject(shell.floor, false)[0]
+    if (floor) {
+      goTo(floor.point.x, floor.point.z)
       return
     }
     const { origin: o, direction: v } = ray.ray
     let far = v.y < 0 ? -o.y / v.y : Infinity
     for (const [from, along, edge] of [
-      [o.x, v.x, SPACE.width / 2],
-      [o.z, v.z, SPACE.depth / 2],
+      [o.x, v.x, plan.width / 2 + (v.x < 0 ? plan.left : plan.right)],
+      [o.z, v.z, plan.depth / 2],
     ])
       if (along) far = Math.min(far, (Math.sign(along) * edge - from) / along)
     if (!(far > 0 && far < Infinity)) return
-    // 停在离墙一米左右的地方，第一人称时不会满眼都是墙板。
-    const keep = (n, edge) => Math.max(1 - edge, Math.min(edge - 1, n))
-    goTo(keep(o.x + v.x * far, SPACE.width / 2), keep(o.z + v.z * far, SPACE.depth / 2))
+    // 靠墙落点交给与键盘移动相同的边界检测，窗间也能点到。
+    goTo(o.x + v.x * far, o.z + v.z * far)
   }
 
   const on = (target, type, fn, options) => target.addEventListener(type, fn, { signal, ...options })
+  let savedView
+  const actions = roomActions({
+    stage,
+    cards,
+    on,
+    goTo,
+    stop: letGo,
+    lookAt,
+    notify,
+    bake,
+    sit(pose) {
+      savedView = [heading, lift]
+      // 临时从座位斜前方看人物，不改街上和下次进屋的视角偏好。
+      heading = pose.spot.yaw + (pose.x > 0 ? -0.24 : 0.24)
+      lift = -0.18
+      paintView()
+    },
+    stand() {
+      ;[heading, lift] = savedView
+      settle = true
+      paintView()
+    },
+  })
   on(canvas, 'pointerdown', (e) => {
     if (e.button !== 0 || pointer) return
     canvas.setPointerCapture(e.pointerId)
-    pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, h: heading, p: lift, moved: false }
+    pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, h: heading, moved: false }
   })
   on(canvas, 'pointermove', (e) => {
     if (pointer?.id !== e.pointerId) return
@@ -236,8 +328,23 @@ export async function walkRoom({ stage, pieces, theme, building, id, onBreak }) 
     if (!pointer.moved) return
     halt()
     heading = pointer.h - dx * 0.0046
-    lift = dragPitch(pointer.p, dy, false)
+    // 使用上一帧的纵坐标，达到俯仰极限后反拖也能立即响应。
+    lift = dragPitch(lift, dy, false)
+    pointer.y = e.clientY
   })
+  on(
+    canvas,
+    'wheel',
+    (e) => {
+      if (pointer || stage.hidden || e.defaultPrevented || e.ctrlKey || e.metaKey) return
+      const amount = roomWheel(e, canvas.clientHeight)
+      if (!amount) return
+      e.preventDefault()
+      halt()
+      lift = dragPitch(lift, amount, false)
+    },
+    { passive: false }
+  )
   on(canvas, 'pointerup', (e) => {
     if (pointer?.id !== e.pointerId) return
     if (!pointer.moved) tap(e.clientX, e.clientY)
@@ -274,6 +381,10 @@ export async function walkRoom({ stage, pieces, theme, building, id, onBreak }) 
   // 焦点在界面内时按键不再传给平面编辑器，Tab 和 Esc 仍交给它处理焦点循环和返回。
   function press(e) {
     if (stage.hidden || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return
+    if (actions.key(e)) {
+      e.preventDefault()
+      return
+    }
     if (e.code === 'KeyV' && !e.repeat) return switchView()
     if (!MOVES.includes(e.code)) return
     e.preventDefault()
@@ -281,7 +392,14 @@ export async function walkRoom({ stage, pieces, theme, building, id, onBreak }) 
     if (!e.repeat) keys.add(e.code)
   }
   on(stage, 'keydown', (e) => {
-    if (e.key === 'Tab' || e.key === 'Escape') return
+    if (e.key === 'Tab') return
+    if (e.key === 'Escape') {
+      if (actions.key(e)) {
+        e.stopPropagation()
+        e.preventDefault()
+      }
+      return
+    }
     e.stopPropagation()
     press(e)
   })
@@ -306,6 +424,7 @@ export async function walkRoom({ stage, pieces, theme, building, id, onBreak }) 
     let moving = false
     if (Math.abs(f) + Math.abs(r) > 0.05) {
       halt()
+      actions.leave()
       const m = (dt * WALK) / Math.max(1, Math.hypot(f, r)),
         vx = (Math.cos(heading) * r - Math.sin(heading) * f) * m,
         vz = (-Math.sin(heading) * r - Math.cos(heading) * f) * m
@@ -336,7 +455,7 @@ export async function walkRoom({ stage, pieces, theme, building, id, onBreak }) 
   }
   function render(ms) {
     // 打开衣柜时房间已经隐藏，不必继续绘制。
-    if (document.hidden || stage.hidden) {
+    if (document.hidden || stage.hidden || actions.watching) {
       if (lastT) letGo()
       lastT = 0
       return
@@ -361,44 +480,53 @@ export async function walkRoom({ stage, pieces, theme, building, id, onBreak }) 
     lastT = ms
     time += dt
     const moving = step(dt)
-    // 镜头可以退到墙外，挡住视线的墙和立牌改为半透明，因此不需要避让。
-    const shot = chase.frame({
-      x: px,
-      y: 0,
-      z: pz,
-      yaw: heading,
-      lift,
-      third: thirdPerson(),
-      aiming: false,
-      far: 3.2,
-      free: () => true,
-      dt: settle ? Infinity : dt,
-    })
+    if (actions.watching || stage.hidden) return
+    const seat = actions.seat
+    // 镜头可以退到墙外，挡住视线的墙和摆件改为半透明，因此不需要避让。
+    const shot = seat
+      ? seatCamera(seat, heading, lift)
+      : chase.frame({
+          x: px,
+          y: 0,
+          z: pz,
+          yaw: heading,
+          lift,
+          third: thirdPerson(),
+          aiming: false,
+          far: 3.2,
+          free: () => true,
+          dt: settle ? Infinity : dt,
+        })
     const bob = !reduce && !shot.reach && moving ? Math.sin(time * 10) * 0.02 : 0
     cam.position.set(shot.x, shot.y + bob, shot.z)
     shell.sky.position.copy(cam.position)
     cam.rotation.set(shot.pitch, heading, 0, 'YXZ')
     const visible = shot.reach >= BODY,
       k = settle || reduce ? 1 : 1 - Math.exp(-10 * dt),
-      blocked = blockedWalls(cam.position)
+      blocked = blockedWalls(cam.position, plan)
     settle = false
     let back = 1
     for (const wall of shell.walls) {
       wall.level = wallOpacity(wall.level, blocked[wall.name], k)
       wall.material.opacity = wall.level
+      for (const item of wall.decor) item.visible = wall.level > 0.8
       wall.material.depthWrite = wall.level === 1
       // 实心的墙最先画，变淡的墙最后盖上，透过它才能看到屋里的东西。
       wall.mesh.renderOrder = wall.level === 1 ? -1 : 1
       if (wall.name === 'back') back = wall.level
     }
-    person.x = px
-    person.z = pz
-    cards.fade(k, back, cam.position, visible ? person : null)
-    self.x = px
-    self.z = pz
-    self.yaw = heading
+    person.x = seat?.x ?? px
+    person.z = seat?.z ?? pz
+    cards.fade(k, back, cam.position, visible ? person : null, seat?.spot)
+    actions.update(reduce ? 1 : time, person)
+    self.x = person.x
+    self.z = person.z
+    self.y = seat?.y ?? 0
+    self.seatScale = seat?.scale
+    self.reading = !!seat?.reading
+    self.yaw = seat?.yaw ?? heading
     self.look = ownLook()
-    self.action = moving ? 'walk' : 'idle'
+    self.action = seat ? 'sit' : moving ? 'walk' : 'idle'
     people.draw(dt, reduce ? 1 : time, cam, visible ? self : null)
     renderer.render(scene, cam)
   }
@@ -406,6 +534,7 @@ export async function walkRoom({ stage, pieces, theme, building, id, onBreak }) 
     if (signal.aborted) return
     cancelAnimationFrame(raf)
     stop.abort()
+    actions.dispose()
     release(scene)
     renderer?.dispose()
     if (renderer && !renderer.getContext().isContextLost()) renderer.forceContextLoss()
@@ -425,6 +554,10 @@ export async function walkRoom({ stage, pieces, theme, building, id, onBreak }) 
   }
   try {
     renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+    renderer.shadowMap.enabled = true
+    renderer.shadowMap.type = T.PCFShadowMap
+    renderer.shadowMap.autoUpdate = false
+    renderer.shadowMap.needsUpdate = true
     if (renderer.getContext().isContextLost()) throw new Error('WebGL 上下文已失效。')
     paintView()
     // 先画好第一帧再由上层移除开门提示，避免白屏。

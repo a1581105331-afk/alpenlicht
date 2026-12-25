@@ -139,7 +139,7 @@ export function treatArt({ gift = 0, color = 0, pattern = 0, mark = '' } = {}) {
  * @param {HTMLElement} options.root 已挂载的小屋根节点。
  * @param {Function} options.api 礼袋读取和制作请求。
  * @param {Function} [options.onTreats] 收到服务端库存后通知上层刷新。
- * @returns {void}
+ * @returns {Function} 退出 3D 房间时移除仍打开的烘焙台。
  */
 export function openBakery({ root, api, onTreats }) {
   const parent = root.parentElement,
@@ -196,7 +196,9 @@ export function openBakery({ root, api, onTreats }) {
     root.setAttribute('aria-labelledby', title)
     for (const node of old) node.hidden = false
     parent.scrollTop = scroll
-    root.querySelector('[data-do="bakery"]')?.focus({ preventScroll: true })
+    root
+      .querySelector('.r-walk:not([hidden]) .walk-interact, [data-do="bakery"]')
+      ?.focus({ preventScroll: true })
   }
   function update(message = '') {
     const valid = validMark(mark.value.trim())
@@ -291,4 +293,5 @@ export function openBakery({ root, api, onTreats }) {
   })
   back.focus({ preventScroll: true })
   transfer(false)
+  return () => panel.remove()
 }

@@ -1,11 +1,12 @@
 /** @file 3D 小屋的墙面、地面和天花板贴图，与平面内景共用主题配色。 */
 
 import { drawWall, brushes, valley } from './lumi-wall.js'
-import { SPACE } from './room-space.js'
+import { planFor } from './room-plan.js'
 
-const W = SPACE.width * 100,
-  H = SPACE.height * 100,
-  D = SPACE.depth * 100
+// 山谷插画、地毯与顶棚纹样保留原稿坐标，墙板按真实宽度接长。
+const W = 760,
+  H = 305,
+  D = 640
 
 /**
  * 绘制一间小屋的室内和远景贴图。后墙直接取平面内景中地面以上的部分，窗景和墙饰与编辑器里一致。
@@ -15,6 +16,11 @@ const W = SPACE.width * 100,
  */
 export function drawShell(theme, building) {
   const { defs, tools } = brushes(theme)
+  const plan = planFor(building)
+  const w = Math.round(plan.width * 100),
+    d = Math.round(plan.depth * 100),
+    peak = Math.round(plan.ridge * 100),
+    margin = (w - W) / 2
   const sheet = (w, h, body) =>
     `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`
   const { b, g, linear } = tools
@@ -26,12 +32,37 @@ export function drawShell(theme, building) {
     '</defs>'
   const finish = (w, h, art) =>
     sheet(w, h, defs + shade + art + b(0, 0, w, h, g('dim')) + b(0, 0, w, h, g('low')))
+  // 山墙用同色木板补齐，原来的 760 厘米宽窗景保持比例，避免将月亮拉成椭圆。
+  const end = (center, back) => {
+    const { at, e, l, many } = tools
+    const band = back ? margin / 2 : w * 0.27
+    const panel =
+      face(tools, building, w) +
+      center +
+      [band, w - band]
+        .map(
+          (x) => b(x - 11, 0, 22, H, g('frame')) + e(x, 93, 129, g('aura'), 181) + e(x, 99, 70, g('glow'), 86)
+        )
+        .join('')
+    const peakArt = !peak
+      ? ''
+      : b(0, 0, w, peak, g('oak')) +
+        many(Math.ceil(w / 26), (i) => l('M' + i * 26 + ' 0V' + peak, '#3d1b2a6b', 2)) +
+        l('M0 ' + peak + 'L' + w / 2 + ' 0 ' + w + ' ' + peak + 'M' + w / 2 + ' 0V' + peak, '#502122', 21) +
+        l('M0 ' + peak + 'L' + w / 2 + ' 0 ' + w + ' ' + peak + 'M' + w / 2 + ' 0V' + peak, '#ae6237', 9) +
+        b(0, peak - 16, w, 16, g('rail')) +
+        many(2, (i) => e(w * (i ? 0.64 : 0.36), peak - 10, 152, g('aura'), peak * 0.74))
+    return finish(w, H + peak, peakArt + at(0, peak, panel))
+  }
+  const side = face(tools, building, d) + tools.at((d - D) / 2, 0, outlook(tools, building))
+  // 侧窗旁的暖色窗帘、绑穗和柔光，保留拱窗和全景窗不同的开口。
+  const curtains = drapes(tools, building, d)
   return {
     // 镜头退到墙外时能看到窗外同一片山谷，不另下载全景图。
     sky: sheet(W, H, defs + valley(tools, 1)),
-    back: sheet(W, H, drawWall(theme, building)),
-    side: finish(D, H, face(tools, building, D) + outlook(tools, building)),
-    front: finish(W, H, face(tools, building, W) + door(tools)),
+    back: end(tools.at(margin, 0, drawWall(theme, building)), true),
+    side: finish(d, H, side + curtains),
+    front: end(tools.at(margin, 0, door(tools)), false),
     ceiling: finish(W, D, ceiling(tools, building)),
     floor: finish(W, D, floor(tools, building)),
   }
@@ -56,10 +87,25 @@ function face(tools, building, w) {
       beam +
       skirt
     )
-  if (building === 2)
+  if (building === 2) {
+    const { at, e, ref } = tools
+    // 拱窗两侧悬挂铜边雪花章，下方的胡桃木护墙板按整块等分，转角不留半块。
+    const panels = Math.round(w / 72)
+    const step = w / panels
+    const plaque =
+      l('M-22 -23L0 -67L22 -23', '#6a3529', 4) +
+      l('M-22 -23L0 -67L22 -23', '#eeb46b', 1.6) +
+      e(0, -67, 4, g('gold')) +
+      e(0, 4, 37, '#25142255') +
+      e(0, 0, 36, co) +
+      e(0, 0, 34, g('copper')) +
+      e(0, 0, 28, '#782739') +
+      e(0, 0, 25, '#592431') +
+      ref('ice', 0, 0, 1.8) +
+      diamond(0, 0, 4, 6, g('gold'))
     return (
       b(0, 0, w, H, '#5c6d83') +
-      many(8, (j) =>
+      many(6, (j) =>
         many(Math.ceil(w / 62) + 1, (i) =>
           b(
             i * 62 - (j % 2) * 31 + 1.5,
@@ -71,13 +117,27 @@ function face(tools, building, w) {
           )
         )
       ) +
-      b(0, 262, w, 43, weft) +
-      many(
-        Math.ceil(w / 34),
-        (i) => diamond(17 + i * 34, 283, 12, 13, rug) + diamond(17 + i * 34, 283, 4, 5, cream)
+      beam +
+      at(w * 0.16, 101, plaque) +
+      at(w * 0.84, 101, plaque) +
+      b(0, 178, w, 127, '#613022') +
+      many(panels, (i) =>
+        at(
+          i * step,
+          193,
+          b(4, 0, step - 8, 86, '#b16a3e', 3) +
+            b(6, 2, step - 12, 81, co, 2) +
+            b(9, 6, step - 18, 74, '#854329', 2) +
+            diamond(step / 2, 43, 12, 24, '#572622') +
+            diamond(step / 2, 43, 9, 20, g('copper')) +
+            diamond(step / 2, 43, 4, 10, '#792b2b')
+        )
       ) +
-      l('M0 262H' + w + 'M0 303H' + w, '#a9b8c6', 4)
+      b(0, 177, w, 13, g('rail')) +
+      l('M0 182H' + w, '#edb76d', 2) +
+      skirt
     )
+  }
   if (building === 3)
     return (
       b(0, 0, w, H, g('oak')) +
@@ -129,6 +189,43 @@ function face(tools, building, w) {
     ) +
     beam +
     skirt
+  )
+}
+
+function drapes(tools, building, d) {
+  const { at, b, e, g, grp, l, many, p } = tools
+  const wide = building === 3 || building === 4
+  const cloth = building === 3 ? '#216354' : building === 1 ? '#265544' : '#942e32'
+  const h = wide ? 228 : 186
+  const edge = wide ? 225 : 105
+  const panel =
+    p('M-23 29H21Q2 114 0 132Q6 154 13 ' + h + 'H-24Q-15 157 -13 132Z', cloth, 1.7, '#54242c') +
+    many(4, (i) =>
+      l(
+        'M' +
+          (i * 11 - 18) +
+          ' 31Q' +
+          (i * 4 - 14) +
+          ' 100 ' +
+          (i * 3 - 11) +
+          ' 132L' +
+          (i * 9 - 19) +
+          ' ' +
+          (h - 3),
+        i % 2 ? '#ffda8b3d' : '#240c2350',
+        4
+      )
+    ) +
+    b(-15, 126, 19, 8, g('gold'), 3) +
+    l('M0 132Q6 146 -1 152', '#eaaf54', 2) +
+    p('M-1 148l-4 11h8Z', '#efb258')
+  const x = d / 2
+  return (
+    at(x - edge, 0, panel) +
+    grp('translate(' + (x + edge) + ' 0) scale(-1 1)', panel) +
+    b(x - edge - 28, 23, 2 * edge + 56, 6, g('rail'), 3) +
+    e(x, 28, edge + 90, g('aura'), 68) +
+    e(x, 242, edge + 65, g('aura'), 115)
   )
 }
 
@@ -212,13 +309,15 @@ function ceiling(tools, building) {
 
 // 地面按俯视图绘制，y 从后墙向房门递增。
 function floor(tools, building) {
-  const { at, b, brass, cream, diamond, e, g, grp, l, many, mirror, p, ref, rug, timber, weft } = tools
+  const { at, b, diamond, e, g, grp, l, many, mirror, p, ref, timber } = tools
+  const { brass, cream, rug, weft } =
+    building === 2 ? { brass: '#edb75d', cream: '#ffe8b7', rug: '#a7343d', weft: '#641e30' } : tools
   const checker = building === 1 || building === 5,
     slabs = building === 2 || building === 3
   const [rows, step] = checker ? [8, 80] : slabs ? [8, 95] : [16, 190]
   const deep = D / rows
-  const base = checker ? '#f3d9ae' : building === 2 ? '#65778c' : timber[building === 3 ? 2 : 1]
-  const edge = building === 2 ? '#2f4258' : checker ? '#8a5a3c' : timber[0]
+  const base = checker ? '#f3d9ae' : building === 2 ? '#847c79' : timber[building === 3 ? 2 : 1]
+  const edge = building === 2 ? '#483b40' : checker ? '#8a5a3c' : timber[0]
   const pattern = many(
     rows,
     (j) =>
@@ -262,5 +361,33 @@ function floor(tools, building) {
         many(building === 0 || building === 5 ? 3 : 1, (i, all) =>
           at(building === 0 || building === 5 ? 270 + i * 110 : 380, 326, ref('ice', 0, 0, 3.6))
         )
-  return b(0, 0, W, D, base) + pattern + joints + glow + carpet
+  // 深浅木丝、地毯流苏和窗边反光烘进同一张地面图，无须逐帧绘制。
+  const grain =
+    checker || slabs
+      ? ''
+      : many(135, (i) => {
+          const x = ((i * 137) % W) - 45,
+            y = (i * 73) % D
+          return l('M' + x + ' ' + y + 'q24 -2 47 0t52 0', i % 3 ? '#ffcb7114' : '#36152126', 1)
+        })
+  const fringe =
+    building === 3
+      ? ''
+      : many(58, (i) =>
+          l('M' + (144 + 8 * i) + ' 174v-7M' + (144 + 8 * i) + ' 478v7', i % 2 ? brass : cream, 2.5)
+        )
+  const pools =
+    [12, W - 12].map((x) => e(x, 323, 166, g('aura'), 197)).join('') +
+    [82, W - 82].map((x) => e(x, 23, 112, g('aura'), 175)).join('') +
+    e(380, 366, 320, g('plaster'), 235)
+  return (
+    b(0, 0, W, D, base) +
+    pattern +
+    grain +
+    joints +
+    glow +
+    fringe +
+    carpet +
+    grp('translate(0 0)', pools, 0.48)
+  )
 }

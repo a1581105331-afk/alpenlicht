@@ -11,7 +11,8 @@
 | 谁决定空房、预留时间和亮灯状态 | [server/store.mjs](../server/store.mjs) | `assign`、`publish`、`towns` |
 | 另一位玩家怎样看到变化 | [src/live.js](../src/live.js) | `connect`、`report` |
 | 街景怎样跟着变化 | [src/world/walk.js](../src/world/walk.js) | `regenerate`、`relight`、`render` |
-| 同一份布置怎样变成 3D 房间 | [src/room/room3d.js](../src/room/room3d.js) | `openStroll`、`arrange`、`walkRoom` |
+| 同一份布置怎样变成 3D 房间 | [src/room/room3d.js](../src/room/room3d.js) | `walkRoom`、`buildCards`、`roomWheel` |
+| 家具点下去会发生什么 | [src/room/room-use.js](../src/room/room-use.js) | `roomActions`、`use`、`seatFor` |
 | 换好的衣服怎样让别人看到 | [src/shared/look.js](../src/shared/look.js) | `isLook`、`dressed`、`wear` |
 | 如何进入七桥护灯和月光冰壶 | [src/activities/winter.js](../src/activities/winter.js) | `openWinter`、`prepare`、`frame`、`close` |
 
@@ -69,17 +70,32 @@ flowchart LR
 
 ## 3D 小屋怎样显示同一份布置
 
-存档格式只有一种，坐标始终是平面图上的百分比。[room.js](../src/room/room.js) 读取存档后，已点亮的小屋直接进入 3D 房间，「布置小屋」和「走进 3D 房间」在两种画面之间切换。未保存的改动也能先走进去看看。服务端和保存接口不需要知道 3D 房间的存在。
+存档格式只有一种，坐标始终是平面图上的百分比。[room.js](../src/room/room.js) 读取存档后，已点亮的小屋直接进入 3D 房间，「布置小屋」和「走进 3D 房间」在两种画面之间切换。未保存的改动也能先走进去看看。六栋住宅的户型按楼栋区分，切换主题色、整屋搭配或单件摆设时保留原有户型。改动侧窗凹间时，需同时检查墙面开口与可行走范围。
 
 | 模块 | 职责 |
 | --- | --- |
 | [stroll.js](../src/room/stroll.js) | 搭起界面并按需加载 3D 模块。模块加载失败、无法创建 WebGL 或画面中断时回到平面小屋，并在本次访问中默认使用平面 |
-| [room-space.js](../src/room/room-space.js) | 只做换算。`arrange()` 把 `wallItems` 中的摆件贴在后墙，其余放在地上，画在家具上的小物跟着那件家具。`roomPaths()` 找出能走的地方，`blockedWalls()` 判断哪面墙挡住镜头 |
+| [room-plan.js](../src/room/room-plan.js) | 六种楼栋的主厅尺寸、窗间折角和屋脊高度。修改户型时让通行边界与墙面继续共用 `spanAt()` |
+| [room-structure.js](../src/room/room-structure.js) | 将户型轮廓拼成实体墙、地面与屋顶，挂上灯线、[窗幔](../src/room/models/garland.js) 和 [壁灯](../src/room/models/sconce.js)。点击地面时与可见地板求交 |
+| [room-space.js](../src/room/room-space.js) | `arrange()` 把百分比坐标换算成挂墙、落地、地毯和放在家具上的小物四类位置。`roomPaths()` 按物件占地寻路，`blockedWalls()` 判断哪面墙挡住镜头 |
 | [room-shell.js](../src/room/room-shell.js) | 后墙沿用 `drawWall()` 的插画，侧墙、门墙、天花板和地面按楼栋与主题补画。镜头退到墙外时复用窗景里的山谷 |
-| [room-cards.js](../src/room/room-cards.js) | 把摆件的 SVG 和照片画成贴图，做成有厚度的立牌，并处理旋转、翻转、变淡和点选 |
+| [models/kit.js](../src/room/models/kit.js) | `modelGeometry()` 把基础形体合并为带顶点色的网格。造型按类别分在 [furniture.js](../src/room/models/furniture.js)、[friends.js](../src/room/models/friends.js)、[bakery.js](../src/room/models/bakery.js) 与 [ornaments.js](../src/room/models/ornaments.js) |
+| [models/place.js](../src/room/models/place.js) | `placeModel()` 根据模型包围盒计算实际尺寸与朝向。落地物件绕竖轴转，挂件在墙面内转。桌上的小物跟随桌面高度与朝向，圣诞袜可挂在炉沿 |
+| [room-cards.js](../src/room/room-cards.js) | `buildCards()` 在同一房间内复用同款同色的几何，每件单独控制遮挡和点选。47 件目录摆件用立体模型，地毯、照片、贴纸和贺卡保留贴图 |
 | [room3d.js](../src/room/room3d.js) | 输入、镜头和渲染。角色来自 [visitors.js](../src/world/visitors.js)，跟随镜头来自 [camera.js](../src/world/camera.js)，都与街上共用。离开房间时释放渲染器和贴图 |
 
-街上和屋内共用 [view.js](../src/world/view.js) 记住的视角。只改摆放规则时，可先运行 `node --test test/room-space.test.mjs`。
+**滚动由当前界面处理。** 平面小屋由 `#room` 滚动。[room.css](../src/room/room.css) 只在选中的可编辑摆件上禁用触摸滚动，[room.js](../src/room/room.js) 等触屏点击确认后再选中物件。进入 3D 后，`roomWheel()` 在画布上把滚轮或触控板输入换算为俯仰角变化。衣柜的纵向滚动和试衣镜的横向旋转分别由 [wardrobe.css](../src/room/wardrobe.css) 和 [fitting.js](../src/room/fitting.js) 处理。返回编辑器时，子面板恢复原来的滚动位置并用 `preventScroll` 还原焦点。
+
+## 家具怎样响应玩家
+
+[room-use.js](../src/room/room-use.js) 的 `roomActions()` 从实际摆放的物件生成「家具互动」列表。点模型和从列表选动作都进入 `use()`。切回平面或离开房间时结束本次漫游。座位、书页、灯火和观星状态只在当前客户端生效，不写入小屋存档，也不向同镇玩家广播。
+
+- **坐下与读书。** `seatFor()` 将座面高度、朝向和起身位置换算到房间坐标。点书架时先找最近的座位，没有座位也能翻页。[visitors.js](../src/world/visitors.js) 根据坐姿与阅读状态绘制角色。坐下时的临时镜头独立于 [view.js](../src/world/view.js) 记住的步行视角。
+- **开关灯火。** [models/lights.js](../src/room/models/lights.js) 的 `roomLights()` 分离发光部分，给每个灯具单独设置开关。地面光斑共享一张渐隐贴图，最多两盏点光源照亮附近模型。壁炉、树灯、落地灯和提灯的亮灭不会调用 `publish()`。
+- **望远镜。** [telescope.js](../src/room/telescope.js) 在 `.walk-space` 内绘制冬季星空示意图。底图只生成一次，操作和切换星座时按需重绘。观星期间 `room3d.js` 暂停室内绘制，退出时清理事件、动画帧和面板。
+- **烘焙。** 只有已点亮小屋的房主能从木餐桌或厨师机进入烘焙台。[room.js](../src/room/room.js) 把 `bake` 回调传给漫游模块，平面入口与家具入口都使用 [treats.js](../src/room/treats.js) 的 `openBakery()`。玩家确认制作后通过 `POST /api/treats` 保存礼袋库存。
+
+修改小屋后，可先运行 `node --test test/room-*.test.mjs`。再用鼠标和触屏检查选中前后的拖动、观星时的变焦、退出互动后的行走，以及访客能否看到留言栏。
 
 ## 衣柜里的选择怎样让同镇玩家看到
 
@@ -127,7 +143,7 @@ flowchart LR
 | 调整上下拖动方向 | [camera.js](../src/world/camera.js) 的 `dragPitch` | 屏幕向下为正，相机抬头为正。[相机测试](../test/camera.test.mjs) 覆盖三个镇的观景台和街道 |
 | 调整第三人称镜头 | [camera.js](../src/world/camera.js) 的 `chaseCamera` | [solids.js](../src/world/solids.js) 把建筑和树木压成占用格，镜头据此避让。新增网格要进入 [world.js](../src/world/world.js) 的 `solids()`，再用 [避让测试](../test/solids.test.mjs) 检查三个镇 |
 | 改变楼的位置 | [districts.js](../src/world/districts.js) 的 `houses` | [门口和寻路](../src/world/paths.js)、[地图](../src/atlas/atlas-art.js) 和 [路径测试](../test/paths.test.mjs) |
-| 新增摆件 | [lumi-objects.js](../src/room/lumi-objects.js) 的 `makeOrnaments` | [布局约束](../src/room/room-layout.js)、挂在墙上时加入同一文件的 `wallItems`、服务端 `IDS` 允许列表、[保存测试](../test/server.test.mjs) |
+| 新增摆件 | [lumi-objects.js](../src/room/lumi-objects.js) 的 `makeOrnaments` | 同步 [立体模型](../src/room/models/kit.js)、[布局约束](../src/room/room-layout.js) 和服务端 `IDS` 允许列表。挂件加入 `wallItems`，检查[模型测试](../test/room-models.test.mjs)与[保存测试](../test/server.test.mjs) |
 | 新增外套、围巾或帽子 | [look.js](../src/shared/look.js) 的 `coats`、`scarves`、`hats` | 编号发布后不再改名。新帽子要在 [visitors.js](../src/world/visitors.js) 的 `headwear` 和 [wardrobe.js](../src/room/wardrobe.js) 的 `hatArt` 各画一次，再用 [外观测试](../test/look.test.mjs) 检查合批上限 |
 | 改滑雪得分 | [ski.js](../src/shared/ski.js) 的 `createRace` | 浏览器提交按键记录，服务端 [scores.mjs](../server/scores.mjs) 用 `replay()` 重演。用 [滑雪测试](../test/ski.test.mjs) 检查两端结果 |
 | 修改多人事件 | [presence.mjs](../server/presence.mjs) 和 [live.js](../src/live.js) | 新旧客户端的兼容性、断线重连和 [多人测试](../test/presence.test.mjs) |

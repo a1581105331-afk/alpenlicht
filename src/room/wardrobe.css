@@ -165,3 +165,33 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
   }
 }
+
+/* 同一滚动区域接收预览和色板上的纵向手势。试衣镜固定可见，选项可以一直滚到底。 */
+@supports (height: 1cqh) {
+  #room .closet-main {
+    container-type: size;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    grid-template-rows: auto;
+  }
+  #room .closet-mirror {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    align-self: start;
+    height: 100cqh;
+    overflow: clip;
+  }
+  #room .closet-choices {
+    overflow: visible;
+  }
+  @media (max-width: 760px) and (orientation: portrait), (max-width: 499px) {
+    #room .closet-main {
+      display: block;
+      scroll-padding-top: 43%;
+    }
+    #room .closet-mirror {
+      height: 43cqh;
+    }
+  }
+}

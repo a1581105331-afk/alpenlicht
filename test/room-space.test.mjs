@@ -101,10 +101,10 @@ function mockImages(t) {
   }
 }
 
-test('unreadable standees never block walking and other pieces keep their original indices', async (t) => {
+test('unreadable pictures never block walking and other pieces keep their original indices', async (t) => {
   mockImages(t)
   const pieces = ['broken', 'tainted', 'ok'].map((art, i) => ({
-    id: 'cat',
+    id: 'photo',
     art,
     x: 20 + 30 * i,
     y: 72,
@@ -174,7 +174,7 @@ test('extreme, crowded and empty saves still leave somewhere to stand', () => {
     assert.ok(Math.abs(start[0]) < X && Math.abs(start[1]) < Z)
     for (const [x, z] of [
       [X, 0],
-      [-X, 0],
+      [-X - SPACE.left, 0],
       [0, Z],
       [0, -Z],
     ])
@@ -214,7 +214,11 @@ test('only surfaces between the camera and the room turn transparent', () => {
   const none = { back: false, front: false, left: false, right: false, ceiling: false }
   assert.deepEqual(blockedWalls({ x: 0, y: 1.7, z: 0 }), none)
   assert.deepEqual(blockedWalls({ x: 0, y: 1.7, z: Z + 2 }), { ...none, front: true })
-  assert.deepEqual(blockedWalls({ x: -X - 1, y: 3.4, z: 0 }), { ...none, left: true, ceiling: true })
+  assert.deepEqual(blockedWalls({ x: -X - SPACE.left - 1, y: 3.4, z: 0 }), {
+    ...none,
+    left: true,
+    ceiling: true,
+  })
 })
 
 test('switching views at the door never shows a solid wall, even before the avatar appears', () => {

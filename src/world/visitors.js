@@ -176,7 +176,7 @@ export function visitors(scene, heightAt, hosts = guides) {
     cream = 0xfff4da,
     ink = 0x0c1627
   const flex = {}
-  // 走路和滑雪共用同一套帽子，坐标以头部中心为原点，前方为 -Z。
+  // 走路、入座和滑雪共用同一套帽子，坐标以头部中心为原点，前方为 -Z。
   function headwear(hat, coat, scarf) {
     const oval = (...args) => piece(soft, head, ...args)
     const fur = 0xfff2d0
@@ -440,6 +440,106 @@ export function visitors(scene, heightAt, hosts = guides) {
       piece(soft, head, 0x903528, 0, -0.151, -0.298, 0.048, 0.022, 0.017)
     }
   }
+  // 以腰部为原点，站姿和坐姿共用同一件羽绒服与面部。入座时把围巾收在胸前，避开靠背。
+  function winterCoat(worn, coat, scarf, step, seated = false, reading = false) {
+    const dark = 0x19283e
+    for (let i = 0; i < 4; i++) piece(soft, torso, coat, 0, 0.086 + i * 0.137, 0, 0.305, 0.165, 0.251)
+    piece(hard, torso, dark, 0, 0.287, -0.215, 0.023, 0.55, 0.033)
+    frame(head, torso, 0, 0.827, 0, reading ? -0.27 : 0)
+    piece(soft, head, 0x483132, 0, 0, 0, 0.3, 0.31, 0.281)
+    piece(soft, head, 0xffc18d, 0, 0, -0.065, 0.261, 0.282, 0.265)
+    for (const s of sides) {
+      piece(soft, head, dark, s * 0.095, -0.009, -0.318, 0.023, 0.037, 0.021)
+      piece(soft, head, 0xf4806c, s * 0.144, -0.079, -0.266, 0.041, 0.026, 0.024)
+    }
+    piece(soft, torso, scarf, 0, 0.586, 0, 0.339, 0.106, 0.331)
+    if (seated) {
+      piece(hard, torso, scarf, -0.122, 0.424, -0.228, 0.124, 0.302, 0.064, 0.15, -0.12)
+      piece(hard, torso, cream, -0.135, 0.318, -0.246, 0.127, 0.031, 0.067, 0.15, -0.12)
+    } else {
+      piece(hard, torso, scarf, -0.133, 0.505, 0.386, 0.124, 0.412, 0.069, -0.99, 0.2 + step * 0.21)
+    }
+    headwear(worn.hat, coat, scarf)
+  }
+
+  // 书脊是两半书页和双手共用的坐标原点。书页朝向读者，封面朝向镜头。
+  function storybook() {
+    frame(kit, root, 0, 0.435, -0.492, -0.76)
+    const cover = 0x942935,
+      gold = 0xf4bb5b
+    piece(hard, kit, cover, 0, 0, -0.008, 0.033, 0.302, 0.047)
+    for (const s of sides) {
+      frame(limb, kit, s * 0.124, 0, 0.022, 0, -s * 0.18)
+      piece(hard, limb, cover, 0, 0, -0.017, 0.254, 0.302, 0.02)
+      piece(hard, limb, cream, 0, 0, 0.006, 0.24, 0.287, 0.027)
+      piece(hard, limb, gold, 0, 0.114, -0.028, 0.207, 0.008, 0.005)
+      for (let i = 0; i < 3; i++) {
+        piece(hard, limb, gold, 0, 0.023, -0.028, 0.008, 0.1, 0.005, 0, (i * Math.PI) / 3)
+        piece(hard, limb, 0x99785c, 0, 0.075 - i * 0.039, 0.02, 0.16, 0.009, 0.005)
+      }
+    }
+  }
+
+  /**
+   * 仅用于小屋内的本地人物。原点为座面接触点，朝向与行走一致，局部前方为 -Z。
+   * @param {Object} self 坐姿、坐标、朝向、服饰、座位缩放比例和阅读状态。
+   * @param {number} time 动画时间，单位为秒。
+   * @returns {void}
+   */
+  function sit(self, time) {
+    const { x, y, z, yaw, reading = false } = self
+    const scale = clamp(self.seatScale ?? 1, 0.65, 1),
+      worn = dressed(self.id, self.look),
+      coat = coats[worn.coat][1],
+      scarf = scarves[worn.scarf][1],
+      leather = 0x483132
+    root.position.set(x, y, z)
+    root.rotation.set(0, yaw, 0, 'YXZ')
+    root.updateMatrix()
+    // 只缩放本帧的矩阵，不能让下一个使用共用骨架的旅人也随座位缩小。
+    root.matrix.scale(dir.setScalar(scale))
+    const breath = Math.sin(time * 1.8) * 0.009
+    frame(torso, root, 0, 0.14, 0, (reading ? -0.091 : -0.022) + breath)
+    piece(soft, root, navy, 0, 0.136, 0, 0.257, 0.136, 0.176)
+    if (reading) storybook()
+
+    // 大腿平贴座垫。矮凳上把脚向前伸，保持小腿长度和靴底离地间隙。
+    const clearance = Math.max(0, (y - heightAt(x, z)) / scale)
+    const drop = Math.min(0.316, 0.136 + clearance - 0.123)
+    const reach = Math.sqrt(0.32 ** 2 - drop ** 2)
+    for (const s of sides) {
+      hip.set(s * 0.13, 0.136, 0)
+      knee.set(s * 0.15, 0.136, -0.313)
+      ankle.set(s * 0.166, knee.y - drop, knee.z - reach)
+      segment(hip, knee, navy, 0.134)
+      piece(soft, root, navy, knee.x, knee.y, knee.z, 0.122, 0.119, 0.122)
+      segment(knee, ankle, 0x253956, 0.117)
+      frame(limb, root, ankle.x, ankle.y, ankle.z, 0, -s * 0.09)
+      piece(soft, limb, leather, 0, 0, -0.044, 0.135, 0.119, 0.204)
+      piece(soft, limb, ink, 0, -0.084, -0.051, 0.129, 0.037, 0.191)
+
+      shoulder
+        .set(s * 0.255, 0.438, 0)
+        .applyQuaternion(torso.quaternion)
+        .add(torso.position)
+      if (reading) {
+        glove
+          .set(s * 0.25, -0.056, 0.045)
+          .applyQuaternion(kit.quaternion)
+          .add(kit.position)
+      } else {
+        glove.set(s * 0.19, 0.345, -0.284)
+      }
+      joint(elbow, shoulder, glove, 0.263, s * 0.67, -1, 0.16)
+      segment(shoulder, elbow, coat, 0.12)
+      segment(elbow, glove, coat, 0.107)
+      piece(soft, shaft, 0xfff2d0, 0, 0.034, 0, 0.114, 0.044, 0.117)
+      piece(soft, root, leather, glove.x, glove.y, glove.z, 0.103, 0.102, 0.108)
+      piece(soft, root, leather, glove.x - s * 0.074, glove.y + 0.032, glove.z + 0.033, 0.047, 0.056, 0.053)
+    }
+    winterCoat(worn, coat, scarf, 0, true, reading)
+  }
+
   function person(run, time, close = true, localDt) {
     if (run.action === 'ski') return skier(run, time, close, localDt)
     const { id, x, z, yaw, alt = 0, spin = 0, action } = run
@@ -512,20 +612,8 @@ export function visitors(scene, heightAt, hosts = guides) {
       piece(soft, limb, cream, 0, -0.38, 0, 0.114, 0.062, 0.12)
       piece(soft, limb, leather, 0, -0.463, 0, 0.102, 0.124, 0.12)
     }
-    const bend = 0
-    for (let i = 0; i < 4; i++) oval(coat, 0, waist + 0.086 + i * 0.137, (bend * i) / 3, 0.305, 0.165, 0.251)
-    piece(hard, root, dark, 0, waist + 0.287, bend - 0.215, 0.023, 0.55, 0.033)
-    const h = waist + 0.827
-    oval(leather, 0, h, bend, 0.3, 0.31, 0.281)
-    oval(0xffc18d, 0, h, bend - 0.065, 0.261, 0.282, 0.265)
-    for (const s of [-1, 1]) {
-      oval(dark, s * 0.095, h - 0.009, bend - 0.318, 0.023, 0.037, 0.021)
-      oval(0xf4806c, s * 0.144, h - 0.079, bend - 0.266, 0.041, 0.026, 0.024)
-    }
-    oval(scarf, 0, h - 0.241, bend, 0.339, 0.106, 0.331)
-    piece(hard, root, scarf, -0.133, h - 0.322, bend + 0.386, 0.124, 0.412, 0.069, -0.99, 0.2 + step * 0.21)
-    frame(head, root, 0, h, bend)
-    headwear(worn.hat, coat, scarf)
+    frame(torso, root, 0, waist, 0)
+    winterCoat(worn, coat, scarf, step)
   }
   const carrot = pool(new T.ConeGeometry(1, 1, 10), 8),
     cap = pool(new T.CylinderGeometry(0.97, 1, 1, 18), 90)
@@ -649,7 +737,8 @@ export function visitors(scene, heightAt, hosts = guides) {
     soft.count = hard.count = cap.count = carrot.count = boards.count = shadows.count = 0
     const walker = local && local.action !== 'ski' ? local : null
     hosts.forEach((g, i) => snowman(g, i, cam, time, dt, walker))
-    if (local) person(local, time, true, dt)
+    if (local?.action === 'sit') sit(local, time)
+    else if (local) person(local, time, true, dt)
     if (!local || walker) flex.id = null
     const a = 1 - Math.exp(-dt * 13)
     for (const p of remote.values()) {

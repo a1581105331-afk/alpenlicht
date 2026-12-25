@@ -1,10 +1,11 @@
-/** @file 把墙面和摆件插画画成贴图，并把摆件做成有厚度的立牌，供 3D 小屋使用。 */
+/** @file 搭建立体摆设。仅对照片、留言、贴纸和地毯等平面内容使用贴图。 */
 
 import * as T from 'three'
+import { modelGeometry } from './models/kit.js'
+import { placeModel } from './models/place.js'
 import { arrange, standing, outline, hidesPerson, THICK } from './room-space.js'
 
-const SAMPLE = 112,
-  WOOD = 0x9a6238
+const SAMPLE = 112
 
 function decode(src) {
   return new Promise((resolve, reject) => {
@@ -150,13 +151,14 @@ function shadeGeometry() {
 }
 
 /**
- * 把一间房的摆件做成立牌、墙饰和地毯。某件插画读取失败时跳过它，其余照常显示。
+ * 创建摆件、墙饰和地毯。某件插画读取失败时跳过它，其余照常显示。
  * @param {Object[]} pieces 摆件列表，除存档字段外还有 art（SVG 插画）、shot（照片）和 hung（是否挂在墙上）。
- * @returns {Promise<Object>} group 为全部立牌，spots 为位置，fade 逐帧更新透明度，pick 返回射线点中的位置。
+ * @param {Object} [plan] 楼栋户型。
+ * @returns {Promise<Object>} group 为全部摆设，spots 为位置，fade 逐帧更新透明度，pick 返回射线点中的位置。
  */
-export async function buildCards(pieces) {
+export async function buildCards(pieces, plan) {
   const group = new T.Group(),
-    spots = arrange(pieces),
+    spots = arrange(pieces, plan),
     cards = [],
     made = new Map()
   const edge = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })
@@ -173,12 +175,36 @@ export async function buildCards(pieces) {
       )
     return made.get(key)
   }
-  const sheets = await Promise.all(spots.map((spot) => load(pieces[spot.index], spot)))
+  // 同款物品共用几何，但保留独立材质，以便只让挡住人物的那一件变淡。
+  const shapes = new Map()
+  const sheets = await Promise.all(
+    spots.map((spot) => {
+      const p = pieces[spot.index]
+      const key = p.id + ':' + (p.tone || 0)
+      if (!shapes.has(key)) shapes.set(key, modelGeometry(p.id, p.tone))
+      const geometry = shapes.get(key)
+      return geometry ? { geometry } : load(p, spot)
+    })
+  )
   const stands = [],
     pose = new T.Object3D()
   for (const spot of spots) {
     const sheet = sheets[spot.index]
     if (!sheet) continue
+    if (sheet.geometry) {
+      const material = new T.MeshLambertMaterial({ vertexColors: true })
+      const face = new T.Mesh(sheet.geometry, material)
+      face.userData = { spot }
+      face.name = pieces[spot.index].id
+      face.castShadow = face.receiveShadow = true
+      placeModel(face, spot, spots, pieces, plan)
+      group.add(face)
+      cards.push({ spot, face, material, level: 1 })
+      if (spot.kind === 'floor' || (spot.kind === 'top' && spot.bottom > 0 && spot.id !== 'stocking')) {
+        stands.push({ spot, x: spot.x, w: spot.half * 2 })
+      }
+      continue
+    }
     const { map, mask } = sheet,
       rug = spot.kind === 'rug',
       thick = spot.kind === 'wall' ? 0.03 : THICK
@@ -212,63 +238,74 @@ export async function buildCards(pieces) {
       new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }),
       stands.length
     )
-    const base = new T.InstancedMesh(
-      new T.BoxGeometry(1, 1, 1),
-      new T.MeshLambertMaterial({ color: WOOD }),
-      stands.length
-    )
     stands.forEach(({ spot, x, w }, i) => {
-      pose.position.set(x, 0.034, spot.z)
-      pose.scale.set(Math.max(w * 0.75, spot.half * 0.9), 1, 0.36)
+      pose.position.set(x, (spot.bottom || 0) + 0.034, spot.z)
+      pose.scale.set(w * 0.78, 1, spot.depth ? spot.depth * 1.65 : 0.36)
       pose.updateMatrix()
       shade.setMatrixAt(i, pose.matrix)
-      pose.position.y = 0.018
-      pose.scale.set(w, 0.036, 0.26)
-      pose.updateMatrix()
-      base.setMatrixAt(i, pose.matrix)
     })
-    shade.frustumCulled = base.frustumCulled = false
-    group.add(shade, base)
+    shade.frustumCulled = false
+    group.add(shade)
   }
   const levels = new Map()
   return {
     group,
-    // 寻路只避让成功画出的立牌，保留原始序号以便查找承托家具。
+    // 寻路只避让成功画出的摆件，保留原始序号以便查找承托家具。
     spots: cards.map((c) => c.spot),
     /**
-     * 挡住角色的立牌逐渐变淡，墙饰跟随后墙的透明度。
+     * 挡住角色的物件逐渐变淡，墙饰跟随后墙的透明度。
      * @param {number} k 本帧向目标靠近的比例，0 至 1。
      * @param {number} wall 后墙当前的不透明度。
      * @param {{x:number,y:number,z:number}} cam 镜头位置。
      * @param {{x:number,z:number}|null} person 看得见的角色，第一人称时为空。
+     * @param {Object} [seat] 当前座椅和其上摆件不参与遮挡淡出。
      * @returns {void}
      */
-    fade(k, wall, cam, person) {
+    fade(k, wall, cam, person, seat) {
       for (const card of cards) {
         const { spot, material, side } = card
         let goal = 1
         if (spot.kind === 'wall') goal = wall
         else if (spot.kind === 'top' && levels.get(spot.host) < 1) goal = levels.get(spot.host)
-        else if (person && spot.kind !== 'rug' && hidesPerson(spot, cam, person)) goal = 0.24
+        else if (
+          person &&
+          spot.kind !== 'rug' &&
+          spot !== seat &&
+          (!seat || spot.host !== seat.index) &&
+          hidesPerson(spot, cam, person)
+        )
+          goal = 0.24
         levels.set(spot.index, goal)
         card.level += (goal - card.level) * (spot.kind === 'wall' ? 1 : k)
         if (Math.abs(goal - card.level) < 0.01) card.level = goal
         material.opacity = card.level
         // 透明度检测按乘过不透明度的值比较，变淡时同步降低，边缘才不会缩进去。
-        material.alphaTest = 0.5 * card.level
+        const faded = card.level < 1
+        if (material.map) material.alphaTest = 0.5 * card.level
+        else if (material.transparent !== faded) {
+          material.transparent = faded
+          material.needsUpdate = true
+        }
         material.depthWrite = card.level > 0.95
         if (side) side.visible = card.level > 0.95
       }
     },
     /**
-     * 找出射线点中的摆件，忽略立牌的透明处和已经变淡的立牌。墙饰后面只有墙，点中花环中间的空洞也算点中。
+     * 找出射线点中的摆件，忽略贴图的透明处和已经变淡的物件。墙饰后面只有墙，点中花环中间的空洞也算点中。
      * @param {import('three').Raycaster} ray 从镜头发出的射线。
      * @returns {Object|null} 点中的位置，没有点中时为空。
      */
     pick(ray) {
-      const list = cards.filter((c) => c.level > 0.6).map((c) => c.face)
+      const list = []
+      for (const { level, face } of cards) {
+        if (level <= 0.6) continue
+        list.push(face)
+        // 只允许点中灯芯或灯罩的实体部分，光晕不能挡住旁边的物件。
+        for (const child of face.children) if (child.isMesh && child.visible) list.push(child)
+      }
       for (const { object, uv } of ray.intersectObjects(list, false)) {
-        const { spot, mask } = object.userData
+        const { spot, mask } = object.userData.spot ? object.userData : object.parent.userData
+        if (!mask) return spot
         const i = Math.min(mask.w - 1, Math.floor(uv.x * mask.w)),
           j = Math.min(mask.h - 1, Math.floor((1 - uv.y) * mask.h))
         if (spot.kind === 'wall' || mask.alpha[j * mask.w + i] >= 128) return spot

@@ -12,6 +12,7 @@
   box-sizing: border-box;
   overflow: auto;
   overscroll-behavior: contain;
+  scroll-padding-top: 76px;
   isolation: isolate;
   background: #08182edb;
   backdrop-filter: blur(12px);
@@ -274,8 +275,7 @@
   display: block;
   position: absolute;
   transform: translate(-50%, -50%);
-  touch-action: none;
-  cursor: grab;
+  cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -285,7 +285,12 @@
 #room .piece > * {
   pointer-events: none;
 }
-#room .piece:active {
+/* 触屏上只让已选中的摆件接管拖动。未选中的摆件、访客图片都允许滑动页面。 */
+#room button.piece[aria-pressed='true'] {
+  touch-action: none;
+  cursor: grab;
+}
+#room button.piece:active {
   cursor: grabbing;
 }
 #room .piece[aria-pressed='true']:after {
@@ -649,17 +654,11 @@
     display: none;
   }
 }
-@media (min-width: 1031px) and (min-height: 690px) {
+/* 单列下预览和工具栏与选项一起滚动，避免遮挡衣柜、烘焙台和留言。 */
+@media (min-width: 1031px) and (min-height: 800px) {
   #room .r-stage {
     position: sticky;
     top: 68px;
-    z-index: 1;
-  }
-}
-@media (max-width: 485px) and (min-height: 700px) {
-  #room .r-stage {
-    position: sticky;
-    top: 60px;
     z-index: 1;
   }
 }

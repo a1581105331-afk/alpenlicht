@@ -112,8 +112,9 @@ function pieceArt(p) {
   return '<svg viewBox="0 0 100 100" aria-hidden="true">' + ornament(p) + '</svg>'
 }
 // 供 3D 小屋绘制的摆件。照片与插画分开传，相框只留边框。
-function standee(p) {
+function roomPiece(p) {
   const base = { ...p, hung: wallItems.has(p.id) }
+  if (catalog.has(p.id) && p.id !== 'rug') return base
   if (!checkedPic(p.src)) return { ...base, art: pieceArt(p) }
   return p.id === 'photo'
     ? {
@@ -330,17 +331,25 @@ export function openRoom({ container, room, owned, api, close, notify, onTreats,
   }
   // 未保存的布置也能走进去看，离开 3D 房间后继续编辑。
   function stroll() {
+    let stopBaking
     endWalk = openStroll({
       root,
       title: q(room.name),
       owned,
-      pieces: data.objects.map(standee),
+      pieces: data.objects.map(roomPiece),
+      bake:
+        owned && lit
+          ? () => {
+              stopBaking = openBakery({ root, api, onTreats })
+            }
+          : null,
       theme: data.theme,
       building,
       id,
       notify,
       onLeave() {
-        // 3D 画面中断时会自己退出，此时打开着的衣柜也要一起收起。
+        // 渲染中断时一起收起子面板。
+        stopBaking?.()
         endDress?.()
         endWalk = null
         el('[data-do="walk"]').focus({ preventScroll: true })
@@ -581,12 +590,18 @@ export function openRoom({ container, room, owned, api, close, notify, onTreats,
     if (action === 'back') return askLeave()
     if (action === 'stay') {
       el('.r-cancel').hidden = true
-      el('.r-back').focus()
+      el('.r-back').focus({ preventScroll: true })
       return
     }
     if (action === 'leave') return exit()
     el('.r-cancel').hidden = true
-    if (action === 'walk') return endWalk ? endWalk() : stroll()
+    if (action === 'walk') {
+      if (!endWalk) return stroll()
+      endWalk()
+      // 串门时「看留言」应直接露出留言栏，不主动弹出手机键盘。
+      if (!owned) el('.r-board').scrollIntoView({ block: 'nearest' })
+      return
+    }
     if (action === 'reply' && !owned) {
       const input = el('.reply'),
         text = slice(input.value.trim(), 42)
@@ -605,7 +620,7 @@ export function openRoom({ container, room, owned, api, close, notify, onTreats,
     if (action === 'dress') return void dress()
     if (action === 'bakery') {
       if (!lit) {
-        el('[data-do=save]').focus()
+        el('[data-do=save]').focus({ preventScroll: true })
         tell('点「保存并点亮」，再回小屋就能做点心。')
         return
       }
@@ -774,10 +789,8 @@ export function openRoom({ container, room, owned, api, close, notify, onTreats,
   layers.addEventListener('pointerdown', (e) => {
     if (busy || mode !== 'edit' || e.button !== 0 || drag) return
     const b = e.target.closest('button[data-slot]')
-    if (!b) {
-      pick(-1)
-      return
-    }
+    // 手指按下时还无法区分点选与滚动，等浏览器确认 click 再改变选中项和工具栏高度。
+    if (!b || (e.pointerType === 'touch' && b.getAttribute('aria-pressed') !== 'true')) return
     const i = Number(b.dataset.slot),
       p = data.objects[i]
     const box = layers.getBoundingClientRect()
@@ -834,6 +847,7 @@ export function openRoom({ container, room, owned, api, close, notify, onTreats,
     } else if (owned) {
       const piece = e.target.closest('[data-slot]')
       if (piece && selected !== Number(piece.dataset.slot)) pick(Number(piece.dataset.slot))
+      else if (e.target === layers && selected !== -1) pick(-1)
     }
   })
   root.addEventListener('focusin', (e) => {
@@ -862,7 +876,7 @@ export function openRoom({ container, room, owned, api, close, notify, onTreats,
         ...root.querySelectorAll(
           'button:not(:disabled),input:not([type=file]):not(:disabled),select:not(:disabled),canvas[tabindex="0"]'
         ),
-      ].filter((n) => !n.closest('[hidden]'))
+      ].filter((n) => !n.closest('[hidden],[inert]'))
       const edge = e.shiftKey ? nodes[0] : nodes.at(-1)
       if (e.target === edge) {
         e.preventDefault()
