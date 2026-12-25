@@ -470,3 +470,229 @@
     bottom: calc(var(--base) + 102px);
   }
 }
+.s-mode {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  top: calc(var(--top) + 61px);
+  left: var(--edge);
+  padding: 3px;
+  background: var(--dark);
+  border-radius: 24px;
+  box-shadow: var(--fine);
+}
+.s-mode button {
+  min-width: 60px;
+  min-height: 34px;
+  border-radius: 20px;
+  color: white;
+  font-size: 13px;
+  font-weight: 600;
+}
+.s-mode button[aria-pressed='true'] {
+  background: var(--ivory);
+  color: #132438;
+}
+.s-lens [data-trip='format'],
+.s-lens [data-trip='side'] {
+  border-top: 1px solid #fff3;
+  font-size: 13px;
+}
+.s-credit {
+  position: absolute;
+  left: var(--edge);
+  bottom: var(--base);
+  font-size: 11px;
+  color: #fffe;
+  text-shadow: 0 1px 3px #000;
+  line-height: 25px;
+  text-decoration: none;
+}
+.s-source {
+  display: block;
+  font-size: 12px;
+  margin: -9px 0 13px;
+  color: #655333;
+}
+.s-actions button[disabled] {
+  opacity: 0.52;
+}
+.with-lens .s-window {
+  background: linear-gradient(#00122fcc, transparent 18%, transparent 72%, #001126c9);
+}
+.with-lens .s-lens output {
+  font-variant-numeric: tabular-nums;
+}
+.with-lens .s-stick:not(:active) {
+  opacity: 0.45;
+}
+.with-lens.clean-lens > :not(.s-window, .s-print) {
+  visibility: hidden;
+}
+.s-print img {
+  max-height: calc(100svh - 210px);
+}
+@media (max-width: 1100px) {
+  .s-credit {
+    bottom: calc(var(--base) + 119px);
+  }
+  .s-title strong {
+    font-size: 15px;
+  }
+}
+@media (max-width: 920px) {
+  .s-mode {
+    top: calc(var(--top) + 114px);
+  }
+  .s-credit {
+    bottom: calc(var(--base) + 120px);
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+}
+@media (max-width: 560px) {
+  .s-title strong {
+    font-size: 13px;
+    display: block;
+    max-width: calc(100vw - 155px);
+  }
+  .s-title small {
+    font-size: 10px;
+  }
+  .s-mode {
+    top: calc(var(--top) + 106px);
+  }
+  .s-mode button {
+    min-width: 48px;
+  }
+  .s-lens [data-trip='switch'] {
+    padding: 7px;
+  }
+  .s-credit {
+    bottom: calc(var(--base) + 110px);
+    font-size: 10px;
+  }
+  .s-tip {
+    font-size: 12px;
+  }
+  .s-print > div {
+    padding: 10px;
+  }
+  .s-caption strong {
+    font-size: 15px;
+  }
+}
+@media (max-height: 490px) {
+  .s-credit {
+    bottom: var(--base);
+    left: var(--edge);
+    transform: none;
+    font-size: 10px;
+    width: 21vw;
+    line-height: 1.4;
+    white-space: normal;
+  }
+  .s-mode {
+    top: calc(var(--top) + 53px);
+  }
+  .s-mode button {
+    min-height: 28px;
+    min-width: 46px;
+  }
+  .s-print img {
+    max-height: calc(100svh - 175px);
+  }
+  .s-lens button {
+    min-height: 34px;
+  }
+}
+@media (max-height: 470px) and (max-width: 650px) {
+  .s-mode {
+    top: calc(var(--top) + 94px);
+  }
+  .s-credit {
+    bottom: calc(var(--base) + 110px);
+  }
+}
+/* 实拍区域让出峰顶和教堂所在的中轴，轻触一次可看无界面的构图。 */
+.with-lens.clean-lens .s-window {
+  background: transparent;
+}
+@media (min-width: 921px) {
+  #winter.summit.with-lens .s-heading {
+    left: auto;
+    right: calc(var(--edge) + 108px);
+    transform: none;
+    width: clamp(218px, 28vw, 330px);
+  }
+  #winter.summit.with-lens .s-heading span {
+    display: none;
+  }
+  #winter.summit.with-lens .s-track {
+    margin-left: 10px;
+  }
+  #winter.summit.with-lens .s-tip {
+    left: var(--edge);
+    bottom: calc(var(--base) + 28px);
+    transform: none;
+    width: auto;
+    max-width: calc(50vw - 238px);
+    text-align: left;
+    font-size: 12px;
+    background: none;
+    padding: 0;
+  }
+  #winter.summit.with-lens .s-credit {
+    left: var(--edge);
+    bottom: var(--base);
+    width: calc(50vw - 246px);
+    line-height: 1.25;
+  }
+}
+@media (max-width: 920px) and (min-height: 471px) {
+  #winter.summit.with-lens .s-heading {
+    left: auto;
+    right: var(--edge);
+    width: min(calc(100% - 150px), 252px);
+    height: 38px;
+    padding: 0 22px;
+    top: calc(var(--top) + 54px);
+  }
+  #winter.summit.with-lens .s-mode {
+    top: calc(var(--top) + 54px);
+  }
+  #winter.summit.with-lens .s-heading span {
+    display: none;
+  }
+  #winter.summit.with-lens .s-credit {
+    bottom: calc(var(--base) + 96px);
+  }
+  #winter.summit.with-lens .s-tip {
+    bottom: calc(var(--base) + 67px);
+  }
+}
+@media (max-width: 360px) {
+  #winter.summit.with-lens .s-mode button {
+    min-width: 44px;
+  }
+  #winter.summit.with-lens .s-heading {
+    width: calc(100% - 127px);
+  }
+}
+@media (max-height: 470px) {
+  #winter.summit.with-lens .s-tip {
+    display: none;
+  }
+  #winter.summit.with-lens .s-credit {
+    max-width: calc(50vw - 205px);
+  }
+}
+@media (max-height: 470px) and (max-width: 650px) {
+  #winter.summit.with-lens .s-credit {
+    top: calc(var(--top) + 138px);
+    bottom: auto;
+    max-width: 25vw;
+  }
+}

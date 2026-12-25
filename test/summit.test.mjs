@@ -44,9 +44,9 @@ test('the return car shares the cabin mesh and passes on a separate cable', () =
 
 test('each trail follows its own four photo stops and measures the bends in metres', () => {
   const names = [
-    ['暮色尖峰', '冰川群峰', '北壁余晖', '小镇原景'],
-    ['金色北壁', '冰瀑断崖', '落霞山口', '小镇原景'],
-    ['银色双峰', '月升林海', '月光雪岭', '小镇原景'],
+    ['采尔马特暮色', '戈尔内格拉特齿轨列车', '马特洪峰倒影', '小镇原景'],
+    ['劳特布龙嫩瀑布', '小夏戴克山口', '少女峰日芒', '小镇原景'],
+    ['圣莫里茨湖', '贝尔尼纳铁路', '恩加丁湖群', '小镇原景'],
   ]
   for (const [town, route] of routes.entries()) {
     const { samples, stops, at, length } = route

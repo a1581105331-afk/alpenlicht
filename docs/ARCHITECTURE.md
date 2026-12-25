@@ -115,10 +115,11 @@ flowchart LR
 观景台、地图和站长「栗子」共用 `data-go="summit"`。[main.js](../src/main.js) 按需加载 [summit.js](../src/activities/summit.js)，由 [walk.js](../src/world/walk.js) 的 `showSummit()` 将观光物件挂到当前镇，复用街景、相机和渲染器。单人观光期间街头状态为 `away`，音乐沿用本镇曲目。退出时移除临时物件、释放共享资源并恢复原场景。
 
 - **乘车与徒步。** [summit-line.js](../src/activities/summit-line.js) 的 `cableAt()` 给出车厢地板中心。上下行两车共享 [summit-car.js](../src/activities/summit-car.js) 的网格。上站与步道起点重合。首次下车时，[summit-trail.js](../src/activities/summit-trail.js) 按路线样本生成步道，行走和侧移使用同一组样本。
-- **机位。** [summit-route.js](../src/activities/summit-route.js) 按弧长定位。前三处机位针对 [peaks.js](../src/world/peaks.js) 里的[生成全景](../MOUNTAINS.md)设置朝向与视场角。第四处直接复制 `districts[town].view`，对齐时隐藏步道。手动构图由 `composed()` 校验眼睛位置、水平夹角、俯仰角和视场角，只有第一人称计入机位进度。
-- **照片与进度。** `capture()` 在渲染后直接从画布导出 JPEG，界面按钮不会入镜。关闭预览时清除图片与下载链接。对齐后拍摄成功就设置对应位，四个机位共用 `localStorage` 中的 `alpen.summit.v1.<镇号>`。禁用存储时只在本次观光中记住进度。照片和进度均不提交给服务端。
+- **机位。** [summit-route.js](../src/activities/summit-route.js) 按弧长定位。前三处先对准三维步道上的景物，再显示对应实景。手动步行到达时可直接选「实景」。第四处复制 `districts[town].view`，对齐时隐藏步道。步道构图由 `composed()` 校验位置、朝向和视场角。
+- **实拍与合影。** [summit-places.js](../src/activities/summit-places.js) 提供每处地标的取景中心、最小保留范围和授权资料。构建时按文件内容生成 URL 和 `PHOTOGRAPHS.txt`。[summit-lens.js](../src/activities/summit-lens.js) 用 `filmGate()` 适配横竖屏。首次乘车预读第一张，前往机位时预读目的地，最多缓存两张。素材不可用时仍能在三维步道取景。合影复用旅人模型，退出时释放观景资源。
+- **照片与进度。** 实景纯景按原图分辨率裁切，合影裁掉取景窗外的区域。实景两种模式都在 JPG 注释段写入出处。三维步道和缆车从画布导出。关闭预览时清除图片与下载链接。实景与步道共用四位进度掩码，保留 `localStorage` 中的 `alpen.summit.v1.<镇号>`。禁用存储时只记录本次进度。照片和进度均不提交给服务端。
 
-修改索道或机位后，运行 `node --test test/summit.test.mjs` 检查车窗视野、两车交会、路线长度、侧移边界与开场构图。替换远景时还要在浏览器中逐镇检查峰顶、冰瀑和月亮是否入镜，并试拍和下载。
+修改索道或机位后，运行 `node --test test/summit*.test.mjs` 检查车窗视野、两车交会、路线长度、侧移边界与开场构图。替换远景时还要在浏览器中逐镇检查峰顶、冰瀑和月亮是否入镜，并试拍和下载。
 
 ## 两个小镇挑战怎样运行
 

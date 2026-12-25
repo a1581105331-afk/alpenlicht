@@ -1,27 +1,28 @@
 /** @file 三镇观景索道与步道。按世界坐标和真实弧长取样，拍照与行走共用同一条路。 */
 
+import { places } from './summit-places.js'
 import { districts } from '../world/districts.js'
 
 export const EYE = 1.64
 const clamp = (x, min, max) => Math.min(max, Math.max(min, x))
 const mix = (a, b, t) => a + (b - a) * t
 
-// 角度与 world/peaks.js 的全景球面一致。对准各自图中的峰顶、冰瀑或月亮。
+// 步道镜头同时容纳山体和谷底的地标。实际地理位置见各张照片的来源。
 const views = [
   [
-    ['暮色尖峰', 0.14, 0.19, 33],
-    ['冰川群峰', -0.66, 0.077, 32],
-    ['北壁余晖', 1.05, 0.22, 32],
+    [0.14, -0.022, 54],
+    [0.14, 0.03, 50],
+    [0.14, -0.015, 58],
   ],
   [
-    ['金色北壁', -0.62, 0.18, 31],
-    ['冰瀑断崖', 0.39, 0.105, 36],
-    ['落霞山口', -0.084, 0.035, 29],
+    [0.34, -0.025, 50],
+    [-0.62, 0.18, 37],
+    [-0.095, 0.067, 36],
   ],
   [
-    ['银色双峰', 0.29, 0.16, 32],
-    ['月升林海', -0.297, 0.118, 30],
-    ['月光雪岭', -0.71, 0.09, 33],
+    [0.07, -0.022, 49],
+    [0.28, 0.03, 50],
+    [-0.26, 0.066, 46],
   ],
 ]
 
@@ -63,15 +64,16 @@ export function summitRoute(town) {
   const samples = [],
     stops = []
   let d = 0
-  const shot = [...views[town], ['小镇原景', yaw, pitch, fov]]
+  const shot = [...views[town], [yaw, pitch, fov]]
   function record([x, y, z], mark) {
     const prev = samples.at(-1)
     if (prev) d += Math.hypot(x - prev.x, y - prev.y, z - prev.z)
     const p = { x, y, z, d }
     samples.push(p)
     if (mark) {
-      const [name, yaw, pitch, fov] = shot[stops.length]
-      Object.assign(p, { name, yaw, pitch, fov })
+      const [yaw, pitch, fov] = shot[stops.length]
+      const place = places[town][stops.length]
+      Object.assign(p, { name: place?.name || '小镇原景', place, yaw, pitch, fov })
       stops.push(p)
     }
   }

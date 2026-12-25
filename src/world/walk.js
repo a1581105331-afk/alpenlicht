@@ -1119,7 +1119,7 @@ export function walk({
       people.draw(dt, reduce ? 1 : time, cam, figure)
       renderer.render(w.scene, cam)
     }
-    showChallenge((renderer, dt, aspect) => frame(dt, paint, renderer.domElement, aspect))
+    showChallenge((renderer, dt, aspect) => frame(dt, paint, renderer, aspect, identity, ownLook))
     return () => {
       w.scene.remove(excursion)
       showChallenge(null)
