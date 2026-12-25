@@ -1,5 +1,9 @@
 /** @file 走进 3D 小屋的界面。按需加载 3D 模块，无法使用时留在平面小屋。 */
 
+/** 衣架图标，两处衣柜入口共用。 */
+export const HANGER =
+  '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.6 6.2a2.4 2.4 0 1 1 3.4 2.2q-1 .5-1 1.6v.7L3.2 16.4q-1.7 1.4.3 2.1h17q2-.7.3-2.1L12 10.7"/></svg>'
+
 // 本机打不开 3D 画面时，之后进屋直接显示平面小屋，玩家仍可手动重试。
 let failed = false
 
@@ -42,6 +46,7 @@ export function openStroll({ root, title, owned, pieces, theme, building, id, no
    <button type="button" class="walk-view" aria-pressed="false" aria-label="第三人称视角" title="切换第一人称和第三人称（V）">
     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="7.5" r="3.5"/><path d="M5 20q0-7 7-7t7 7"/></svg><span>第三人称</span>
    </button>
+   ${owned ? `<button type="button" class="walk-dress" data-do="dress" title="换外套、围巾和帽子">${HANGER}<span>衣柜</span></button>` : ''}
    <div class="walk-stick" aria-hidden="true"><span></span></div>
    <p class="walk-hint">拖动看四周，点地面走过去，点摆件走近看</p>
    <div class="walk-cover" role="status">正在推开小屋的门…</div>

@@ -1,0 +1,167 @@
+/* 衣柜。铺满窗口，左侧或上方是预览，另一侧是可以换的颜色和帽子。 */
+#room .r-closet {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  color: var(--ink);
+  outline: none;
+}
+#room .r-closet .r-head {
+  flex: none;
+  padding-top: calc(9px + env(safe-area-inset-top, 0px));
+  padding-bottom: 9px;
+}
+#room .closet-free {
+  font-size: 13px;
+  color: #f9ce88;
+}
+#room .closet-main {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(360px, 420px);
+}
+#room .closet-mirror {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 88%, #ffe2a93d, transparent 52%),
+    linear-gradient(#142c4c, #2b4a70 68%, #6d86a6);
+}
+#room .closet-mirror canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: pan-y;
+  cursor: grab;
+}
+#room .closet-mirror canvas:active {
+  cursor: grabbing;
+}
+#room .closet-mirror canvas:focus-visible {
+  outline: 3px solid #f8d99e;
+  outline-offset: -4px;
+}
+#room .closet-blank {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 24px;
+  color: #ffe8bd;
+  font-size: 14px;
+  text-align: center;
+}
+#room .closet-poses {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 26px;
+  background: #10243ac7;
+  transform: translateX(-50%);
+}
+#room .closet-poses button {
+  min-width: 62px;
+  min-height: 42px;
+  padding: 0 14px;
+  border-radius: 22px;
+  color: #fff3d9;
+  font-size: 13px;
+}
+#room .closet-poses button[aria-pressed='true'] {
+  background: #f8d99e;
+  color: #402816;
+}
+#room .closet-choices {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 22px calc(22px + env(safe-area-inset-bottom, 0px));
+}
+#room .closet-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0 0 8px;
+  font-weight: 600;
+  font-size: 14px;
+}
+#room .closet-label span {
+  color: var(--burgundy);
+  font-weight: 500;
+  font-size: 13px;
+}
+#room .closet-dots {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 20px;
+}
+#room .closet-dots button {
+  display: grid;
+  place-items: center;
+  min-height: 50px;
+  border-radius: 12px;
+}
+#room .closet-dots button span {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #43281a40;
+}
+#room .closet-hats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+#room .closet-hats button {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 8px 4px 9px;
+  border-radius: 12px;
+  font-size: 13px;
+}
+#room .closet-hats svg {
+  display: block;
+  width: 62px;
+  height: 62px;
+}
+#room .closet-choices button:hover {
+  background: #f5e4c6;
+}
+#room .closet-choices button[aria-pressed='true'] {
+  background: #fbe6c0;
+  box-shadow: inset 0 0 0 2px var(--burgundy);
+}
+#room .closet-tip {
+  margin: 18px 0 0;
+  color: var(--dim);
+  font-size: 12px;
+}
+/* 竖屏把预览放在上方，选项在下方单独滚动。 */
+@media (max-width: 760px) and (orientation: portrait) {
+  #room .closet-main {
+    grid-template: minmax(190px, 43%) minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  #room .closet-choices {
+    padding: 14px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+  #room .closet-dots {
+    margin-bottom: 14px;
+  }
+}
+/* 手机横放时高度有限，左右各占一半。 */
+@media (max-width: 760px) and (orientation: landscape) {
+  #room .closet-main {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  }
+}

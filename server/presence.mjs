@@ -2,6 +2,7 @@
 
 import { randomBytes } from 'node:crypto'
 import { clearLength, flightLimit, intercept } from '../src/shared/snow-flight.js'
+import { isLook } from '../src/shared/look.js'
 
 /** 单镇连接上限、连接保活期限和移动合并间隔。时间均以毫秒计。 */
 const CAPACITY = 32,
@@ -9,6 +10,8 @@ const CAPACITY = 32,
   BATCH = 200
 const format = (event, data) => 'event: ' + event + '\ndata: ' + JSON.stringify(data) + '\n\n'
 const round = (value) => Math.round(value * 1000) / 1000
+// 外观单独成列，不改动 up 的字段次序。旧页面不读取 looks，仍按默认配色显示。
+const people = (up, gone, looks) => format('people', looks.length ? { up, gone, looks } : { up, gone })
 /**
  * 写入单条事件。若连接积压，断开后由客户端重新获取快照。
  * @param {object} player 接收者的连接状态。
@@ -52,6 +55,8 @@ export function createPresence({ now, stream, fail, fields, valid, bounds = [] }
   function away(p) {
     if (p.pose) p.town.gone.add(p.id)
     p.pose = null
+    // 同镇页面会随离场移除外观，重新上街时需要再发一次。
+    p.restyled = !!p.look
     p.build = null
     p.dirty = false
   }
@@ -87,30 +92,35 @@ export function createPresence({ now, stream, fail, fields, valid, bounds = [] }
     return false
   }
   /**
-   * 按镇合并本轮有变化的位置和离场编号。未移动的旅人无需重复广播。
+   * 按镇合并本轮有变化的位置、外观和离场编号。未移动的旅人无需重复广播。
    * @returns {void}
    */
   function flush() {
     const t = now()
     for (const town of towns) expireSnow(town, t)
     for (const { players, gone } of towns) {
-      const up = []
+      const up = [],
+        looks = []
       for (const p of players.values()) {
         if (!online(p, t)) continue
         if (p.build && t >= p.build.until) p.build = null
+        if (p.pose && p.restyled) {
+          looks.push(p.look)
+          p.restyled = false
+        }
         if (!p.dirty) continue
         up.push(p.pose)
         p.dirty = false
       }
-      if (!up.length && !gone.size) continue
-      const line = format('people', { up, gone: [...gone] })
+      if (!up.length && !gone.size && !looks.length) continue
+      const line = people(up, [...gone], looks)
       gone.clear()
       for (const p of players.values()) send(p, line)
     }
   }
 
   /**
-   * 注册本镇连接。只有新连接接收自己的操作令牌以及当前在场者、雪人和烟花快照。
+   * 注册本镇连接。只有新连接接收自己的操作令牌以及当前在场者、外观、雪人和烟花快照。
    * @param {number} index 已校验的小镇编号。
    * @param {import("node:http").ServerResponse} res 当前连接的 SSE 响应。
    * @param {string} ip 连接配额所用的客户端地址。
@@ -120,8 +130,13 @@ export function createPresence({ now, stream, fail, fields, valid, bounds = [] }
   function join(index, res, ip) {
     const town = towns[index],
       t = now(),
-      up = []
-    for (const p of town.players.values()) if (online(p, t) && p.pose) up.push(p.pose)
+      up = [],
+      looks = []
+    for (const p of town.players.values()) {
+      if (!online(p, t) || !p.pose) continue
+      up.push(p.pose)
+      if (p.look) looks.push(p.look)
+    }
     if (town.players.size >= CAPACITY) fail(503, 'crowded', '小镇里散步的人太多了，请稍后再来。')
     // 复用入住摘要与心跳的连接，避免同一标签页重复占用 SSE 配额。
     stream(res, ip)
@@ -135,6 +150,8 @@ export function createPresence({ now, stream, fail, fields, valid, bounds = [] }
       expires: t + TTL,
       pose: null,
       dirty: false,
+      look: null,
+      restyled: false,
       credits: 3,
       refill: t,
       nextGift: 0,
@@ -153,7 +170,7 @@ export function createPresence({ now, stream, fail, fields, valid, bounds = [] }
     send(
       p,
       format('hello', { id, token }) +
-        format('people', { up, gone: [] }) +
+        people(up, [], looks) +
         format('snow', { kind: 'sync', list: [...town.snowmen.values()] })
     )
     const lights = display(town, t)
@@ -172,10 +189,11 @@ export function createPresence({ now, stream, fail, fields, valid, bounds = [] }
     return p
   }
   /**
-   * 更新旅人的最新姿态和保活期限。滑雪姿态只用于显示，排位成绩另行重放。
+   * 更新旅人的最新姿态、外观和保活期限。滑雪姿态只用于显示，排位成绩另行重放。
    * @param {object} body 包含令牌、动作、米制坐标和弧度朝向的上报数据。
+   *   look 可以省略，只在连接后首次上报和换装时出现，必须整套都在白名单内。
    * @returns {void}
-   * @throws {Error} 令牌过期、姿态无效或更新过快。
+   * @throws {Error} 令牌过期、姿态或外观无效、更新过快。
    */
   function move(body) {
     fields(body, [
@@ -194,8 +212,9 @@ export function createPresence({ now, stream, fail, fields, valid, bounds = [] }
       'tumble',
       'charge',
       'isGap',
+      'look',
     ])
-    const { token, x, z, yaw, action, alt = 0, spin = 0 } = body
+    const { token, x, z, yaw, action, alt = 0, spin = 0, look } = body
     const t = now(),
       p = player(token, t)
     // 每 125 毫秒补充一次额度，允许短时积攒三次，持续上限为每秒八次。
@@ -203,6 +222,7 @@ export function createPresence({ now, stream, fail, fields, valid, bounds = [] }
     p.refill = t
     if (p.credits < 1) fail(429, 'too_fast', '位置更新太频繁。')
     p.credits--
+    if (look !== undefined) valid(isLook(look))
     const extra = [
       body.flip,
       body.lean,
@@ -244,6 +264,10 @@ export function createPresence({ now, stream, fail, fields, valid, bounds = [] }
         p.dirty = true
         p.town.gone.delete(p.id)
       }
+    }
+    if (look) {
+      p.look = [p.id, look.coat, look.scarf, look.hat]
+      p.restyled = true
     }
     p.expires = t + TTL
   }

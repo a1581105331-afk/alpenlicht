@@ -9,6 +9,7 @@ import { portrait } from './lodge-portrait.js'
 import { downhillCamera } from '../activities/skicam.js'
 import { guides } from '../activities/guides.js'
 import { createRace } from '../shared/ski.js'
+import { coats } from '../shared/look.js'
 import { visitors, nickname } from './visitors.js'
 import { outings } from './terrain.js'
 import * as T from 'three'
@@ -18,6 +19,7 @@ import { festival } from '../activities/events.js'
 import { doorAt, navigatorFor } from './paths.js'
 import { chaseCamera, dragPitch, BODY } from './camera.js'
 import { thirdPerson, chooseView } from './view.js'
+import { ownLook } from './closet.js'
 import { solidsFor } from './solids.js'
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const nearAngle = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
@@ -406,13 +408,14 @@ export function walk({
   }
   // 供人物模块绘制自己。镜头贴近眼睛时返回空值，避免看到帽子内侧。
   function ownFigure(dt, sparkLit) {
-    if (run) return { ...run, id: identity, action: 'ski', alt: run.altitude }
+    if (run) return { ...run, id: identity, look: ownLook(), action: 'ski', alt: run.altitude }
     if (sky || shown < BODY) return null
     // 滑冰时视线朝向钟楼，身体顺着 8 字路线转动。同镇玩家收到的朝向不变。
     const angle = skate === null ? 0 : skateAngle(skate)
     const glide = skate === null ? 0 : Math.atan2(-4.4 * Math.cos(2 * angle), 4 * Math.sin(angle)) - heading
     turn += nearAngle(turn, glide) * (1 - Math.exp(-9 * dt))
     self.id = identity
+    self.look = ownLook()
     self.x = px
     self.z = py
     self.yaw = heading + turn
@@ -1102,7 +1105,7 @@ export function walk({
     activity.tick?.(dt, cam, figure)
     // 看得到自己时，呲呲花画在角色手里，否则画在镜头前。
     if (handLit && figure) litRemote.push(figure)
-    sparks.tick(time, cam, handLit && !figure, litRemote)
+    sparks.tick(time, cam, handLit && !figure, litRemote, coats[ownLook()?.coat]?.[1])
     const next =
       !race && !sky && fly === null
         ? friends().find((p) => p.distance <= 5 && p.action !== 'ski' && nav.clear([px, py], [p.x, p.z]))

@@ -249,6 +249,122 @@ test('only skiers may enter the upper course and all eight trick fields are boun
   await rider.gift(neighbor.id, 2, 409)
 })
 
+const berry = { coat: 'berry', scarf: 'ice', hat: 'bear' }
+
+test(
+  'an outfit reaches the same town with the first pose, a change, a return and a late join',
+  timeout,
+  async (t) => {
+    const { connect, advance } = await village(t)
+    const a = await connect(0),
+      b = await connect(0),
+      far = await connect(1)
+    const standing = [a.id, 0, 0, 0, 'idle', 0, 0]
+    const worn = [a.id, 'berry', 'ice', 'bear']
+    // 在屋里先换好衣服，同镇旅人要等他上街才收到。
+    await a.move({ ...away, look: berry })
+    await a.move(idle)
+    assert.deepEqual(await b.event('people'), { up: [standing], gone: [], looks: [worn] })
+    assert.deepEqual((await connect(0)).initial, { up: [standing], gone: [], looks: [worn] })
+    assert.deepEqual((await connect(1)).initial, empty)
+    await a.move({ ...idle, x: 1 })
+    assert.deepEqual(await b.event('people'), { up: [[a.id, 1, 0, 0, 'idle', 0, 0]], gone: [] })
+    advance(1000)
+    // 站着不动也能换装，姿态照常随这次上报更新。
+    await a.move({ ...idle, x: 1, look: { ...berry, hat: 'santa' } })
+    const change = await b.event('people')
+    assert.deepEqual(change.looks, [[a.id, 'berry', 'ice', 'santa']])
+    assert.deepEqual(change.gone, [])
+    await a.move(away)
+    assert.deepEqual(await b.event('people'), { up: [], gone: [a.id] })
+    await a.move(idle)
+    assert.deepEqual(await b.event('people'), {
+      up: [standing],
+      gone: [],
+      looks: [[a.id, 'berry', 'ice', 'santa']],
+    })
+    await far.move(idle)
+    const next = await far.event('people')
+    assert.deepEqual(next, { up: [[far.id, 0, 0, 0, 'idle', 0, 0]], gone: [] })
+  }
+)
+
+test('players without an outfit keep the original message format', timeout, async (t) => {
+  const { connect } = await village(t)
+  const old = await connect(0),
+    b = await connect(0)
+  await old.move({ ...downhill, ...pose })
+  assert.deepEqual(Object.keys(await b.event('people')), ['up', 'gone'])
+  assert.deepEqual(Object.keys((await connect(0)).initial), ['up', 'gone'])
+  await b.move({ ...idle, look: berry })
+  const mixed = await old.event('people')
+  // 旧页面只读取 up 和 gone，它们的内容与次序都没有变化。
+  const { up, gone, looks } = mixed.looks ? mixed : await old.event('people')
+  assert.ok(up.some((row) => row.length === 7 && row[0] === b.id))
+  assert.deepEqual(gone, [])
+  assert.deepEqual(looks, [[b.id, 'berry', 'ice', 'bear']])
+})
+
+test(
+  'outfits outside the whitelist are refused without moving or dressing the player',
+  timeout,
+  async (t) => {
+    const { connect, advance } = await village(t)
+    const a = await connect(0)
+    await a.move({ ...idle, look: berry })
+    for (const look of [
+      null,
+      'berry',
+      ['berry', 'ice', 'bear'],
+      {},
+      { coat: 'berry', scarf: 'ice' },
+      { ...berry, extra: 1 },
+      { ...berry, coat: '#cf3134' },
+      { ...berry, coat: 0xcf3134 },
+      { ...berry, coat: 'toString' },
+      { ...berry, scarf: '<b>' },
+      { ...berry, scarf: 'berry' },
+      { ...berry, hat: ['bear'] },
+      { ...berry, hat: 'crown' },
+    ]) {
+      advance(200)
+      await a.move({ ...idle, x: 3, look }, 400)
+    }
+    assert.deepEqual((await connect(0)).initial, {
+      up: [[a.id, 0, 0, 0, 'idle', 0, 0]],
+      gone: [],
+      looks: [[a.id, 'berry', 'ice', 'bear']],
+    })
+    // 姿态无效时，附带的有效外观也不会生效。
+    advance(200)
+    await a.move({ ...idle, x: 999, look: { ...berry, hat: 'santa' } }, 400)
+    assert.equal((await connect(0)).initial.looks[0][3], 'bear')
+  }
+)
+
+test('the longest skiing report still fits the request limit with an outfit', timeout, async (t) => {
+  const { connect } = await village(t)
+  const a = await connect(0)
+  await a.move({
+    x: -119.999,
+    z: -884.999,
+    yaw: -99.999,
+    action: 'ski',
+    alt: 29.999,
+    spin: -99.999,
+    flip: -99.999,
+    lean: -0.999,
+    grab: 0.999,
+    air: 34.999,
+    skiPitch: -1.499,
+    tumble: 0.999,
+    charge: 0.999,
+    isGap: 1,
+    look: { coat: 'tangerine', scarf: 'pumpkin', hat: 'trapper' },
+  })
+  assert.equal((await connect(0)).initial.looks[0][1], 'tangerine')
+})
+
 test('gifts are private, same-town, within five metres, and throttled', timeout, async (t) => {
   const { connect, advance } = await village(t)
   const a = await connect(2),

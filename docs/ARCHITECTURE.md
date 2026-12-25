@@ -12,6 +12,7 @@
 | 另一位玩家怎样看到变化 | [src/live.js](../src/live.js) | `connect`、`report` |
 | 街景怎样跟着变化 | [src/world/walk.js](../src/world/walk.js) | `regenerate`、`relight`、`render` |
 | 同一份布置怎样变成 3D 房间 | [src/room/room3d.js](../src/room/room3d.js) | `openStroll`、`arrange`、`walkRoom` |
+| 换好的衣服怎样让别人看到 | [src/shared/look.js](../src/shared/look.js) | `isLook`、`dressed`、`wear` |
 | 如何进入七桥护灯和月光冰壶 | [src/activities/winter.js](../src/activities/winter.js) | `openWinter`、`prepare`、`frame`、`close` |
 
 浏览器负责界面、Three.js 场景和输入。Node.js 在同一端口提供页面和 API，使用 SQLite 保存重启后仍要保留的内容。
@@ -80,6 +81,18 @@ flowchart LR
 
 街上和屋内共用 [view.js](../src/world/view.js) 记住的视角。只改摆放规则时，可先运行 `node --test test/room-space.test.mjs`。
 
+## 衣柜里的选择怎样让同镇玩家看到
+
+[look.js](../src/shared/look.js) 是外套、围巾和帽子的白名单，浏览器和服务端共用。一套外观写成 `{ coat, scarf, hat }`，值是白名单里的编号，不传颜色数值。
+
+1. [wardrobe.js](../src/room/wardrobe.js) 提供选项，[fitting.js](../src/room/fitting.js) 用街上的角色模型画预览。点选后由 [closet.js](../src/world/closet.js) 的 `wear()` 写入 `localStorage`。
+2. [live.js](../src/live.js) 的 `report()` 在连接后首次上报和换装时附带 `look`，平时的位置上报不变。没有选过时不发送。
+3. [presence.mjs](../server/presence.mjs) 的 `move()` 用 `isLook()` 检查整套外观。任何一项不在白名单内就拒绝整个请求，位置和外观都不改变。外观只保存在进程内存，断开后清除。
+4. `people` 事件在 `up` 和 `gone` 之外增加可选的 `looks`，每行为 `[id, coat, scarf, hat]`，只在进入街道、换装和新连接的快照里出现。
+5. [visitors.js](../src/world/visitors.js) 的 `receive()` 记下外观，走路和滑雪都通过 `dressed()` 取色，并共用 `headwear()` 画帽子。
+
+**新旧版本怎样共存？** `up` 每行的字段和次序没有变化，旧页面会忽略 `looks`，所有人按原来的默认配色显示。旧页面不发送 `look`，新页面同样按默认配色画它。更新期间，新页面若连到不认识 `look` 的旧服务端，会在第一次被拒绝后停止发送外观，走动照常同步。新编号传到旧页面时，只有不认识的那一项改用默认值。
+
 ## 两个小镇挑战怎样运行
 
 街头按钮、地图地标和雪人「铃铛」共用 `data-go="explore"`。[main.js](../src/main.js) 的 `dispatch()` 根据镇号按需加载 [winter.js](../src/activities/winter.js) 和对应玩法。雪峰镇的热可可、挑战首页的「只去桥边放河灯」「只去冰场滑冰」仍走 [walk.js](../src/world/walk.js) 的 `explore()`。
@@ -109,6 +122,7 @@ flowchart LR
 | 调整第三人称镜头 | [camera.js](../src/world/camera.js) 的 `chaseCamera` | [solids.js](../src/world/solids.js) 把建筑和树木压成占用格，镜头据此避让。新增网格要进入 [world.js](../src/world/world.js) 的 `solids()`，再用 [避让测试](../test/solids.test.mjs) 检查三个镇 |
 | 改变楼的位置 | [districts.js](../src/world/districts.js) 的 `houses` | [门口和寻路](../src/world/paths.js)、[地图](../src/atlas/atlas-art.js) 和 [路径测试](../test/paths.test.mjs) |
 | 新增摆件 | [lumi-objects.js](../src/room/lumi-objects.js) 的 `makeOrnaments` | [布局约束](../src/room/room-layout.js)、挂在墙上时加入同一文件的 `wallItems`、服务端 `IDS` 允许列表、[保存测试](../test/server.test.mjs) |
+| 新增外套、围巾或帽子 | [look.js](../src/shared/look.js) 的 `coats`、`scarves`、`hats` | 编号发布后不再改名。新帽子要在 [visitors.js](../src/world/visitors.js) 的 `headwear` 和 [wardrobe.js](../src/room/wardrobe.js) 的 `hatArt` 各画一次，再用 [外观测试](../test/look.test.mjs) 检查合批上限 |
 | 改滑雪得分 | [ski.js](../src/shared/ski.js) 的 `createRace` | 浏览器提交按键记录，服务端 [scores.mjs](../server/scores.mjs) 用 `replay()` 重演。用 [滑雪测试](../test/ski.test.mjs) 检查两端结果 |
 | 修改多人事件 | [presence.mjs](../server/presence.mjs) 和 [live.js](../src/live.js) | 新旧客户端的兼容性、断线重连和 [多人测试](../test/presence.test.mjs) |
 

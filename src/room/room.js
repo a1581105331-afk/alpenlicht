@@ -15,7 +15,7 @@ import {
   wallItems,
 } from './room-layout.js'
 import { openBakery, treatArt } from './treats.js'
-import { openStroll, canStroll } from './stroll.js'
+import { openStroll, canStroll, HANGER } from './stroll.js'
 
 const gold = '#ffe793',
   ice = '#fff7e9'
@@ -245,6 +245,7 @@ export function openRoom({ container, room, owned, api, close, notify, onTreats,
    <div class="r-aside">
     ${btn(`<span aria-hidden="true">${icon('M5 21V4.5L14 3v18M14 5h5v16M2.5 21h19M10.5 11.5v2')}</span><span><strong>走进 3D 房间</strong><small>${owned ? '用现在的布置走一走' : '在邻居家里走一走'}</small></span><b aria-hidden="true">›</b>`, 'walk', 'bake-entry walk-entry')}
     ${owned ? btn(`<span aria-hidden="true">${treatArt({ gift: 0 })}</span><span><strong>圣诞烘焙台</strong><small>${lit ? '做一份点心，送给邻居' : '先保存并点亮小屋，再回来做点心'}</small></span><b aria-hidden="true">›</b>`, 'bakery', 'bake-entry') : ''}
+    ${owned ? btn(`<span aria-hidden="true">${HANGER}</span><span><strong>衣柜</strong><small>换外套、围巾和帽子</small></span><b aria-hidden="true">›</b>`, 'dress', 'bake-entry walk-entry') : ''}
     ${owned ? '<div class="tray"></div><input type="file" hidden accept="image/jpeg,image/png,image/webp,image/avif,image/gif">' : ''}
     <div class="r-board">
       <h3>窗边留言</h3>
@@ -304,7 +305,8 @@ export function openRoom({ container, room, owned, api, close, notify, onTreats,
     busy = false,
     dirty = false
   const undo = []
-  let endWalk = null
+  let endWalk = null,
+    endDress = null
   const tell = (msg) => notify(msg)
   const photoCount = () => data.objects.filter((p) => !!p.src).length
   function snapshot() {
@@ -314,6 +316,7 @@ export function openRoom({ container, room, owned, api, close, notify, onTreats,
   }
   function exit(state) {
     if (root.parentNode !== container) return
+    endDress?.()
     endWalk?.()
     container.replaceChildren()
     close(state)
@@ -337,10 +340,30 @@ export function openRoom({ container, room, owned, api, close, notify, onTreats,
       id,
       notify,
       onLeave() {
+        // 3D 画面中断时会自己退出，此时打开着的衣柜也要一起收起。
+        endDress?.()
         endWalk = null
         el('[data-do="walk"]').focus({ preventScroll: true })
       },
     })
+  }
+  // 衣柜按需加载，平面小屋和 3D 房间都能打开。加载时离开当前界面就不再弹出。
+  async function dress() {
+    if (endDress) return
+    const onLeave = () => (endDress = null)
+    let open = true
+    endDress = () => {
+      open = false
+      onLeave()
+    }
+    try {
+      const { openWardrobe } = await import('./wardrobe.js')
+      if (open) endDress = openWardrobe({ root, id, onLeave })
+    } catch {
+      if (!open) return
+      onLeave()
+      tell('衣柜没能打开，请检查网络后再试一次。')
+    }
   }
   function notes(rows = []) {
     el('.r-notes').innerHTML = rows.length
@@ -577,6 +600,7 @@ export function openRoom({ container, room, owned, api, close, notify, onTreats,
       })
     }
     if (!owned) return
+    if (action === 'dress') return void dress()
     if (action === 'bakery') {
       if (!lit) {
         el('[data-do=save]').focus()
