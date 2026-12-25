@@ -1,4 +1,6 @@
 /** @file 小屋摆件的 SVG 图形与配色。 */
+import { t } from '../i18n.js'
+import { tr } from './room-copy.js'
 
 /**
  * 每套调色板使用相同的颜色顺序，让明部、暗部和点缀随主色一起变化。
@@ -6,23 +8,23 @@
  */
 export const palettes = [
   [
-    '圣诞红',
+    tr('圣诞红'),
     'b9333a ed5842 772531 185346 35785a 7bb786 c1ddaf 753e2c be6932 dc9044 a94c2c 452a2b fff2ce fff9ec ffc343 e49129 b9d6de 5b8894',
   ],
   [
-    '冰川蓝',
+    tr('冰川蓝'),
     '3668b4 77b9f1 293664 164765 24899c 86d6de b5efd8 59415d a07376 e6a482 87507a 262442 ecf5ff f9fbff 91e6ff 497ec9 c3e7ff 6161ab',
   ],
   [
-    '莓果粉',
+    tr('莓果粉'),
     'cd4375 ff94ac 803054 563463 925593 d897bc f9cfd2 794254 c87378 ed9a86 a84963 451f40 ffe6ca fff8fb ffcc7b e79353 f0bfd5 8d5489',
   ],
   [
-    '薄荷绿',
+    tr('薄荷绿'),
     '008877 51c8a7 0d594f 174448 428977 9bc381 e5f4b2 714936 ae7151 dca563 895630 26383a fff3cf f4fff9 d9ea87 78ac55 b6e5d8 457d81',
   ],
   [
-    '蜂蜜金',
+    tr('蜂蜜金'),
     'da7524 ffbc49 8a3f24 6b321e 985528 d58d40 ffda8d 6b3926 a95930 f7a743 af4e24 471f1a fff2d9 fffbeb ffde72 c87f1b f6dba3 a66e33',
   ],
 ].map(([name, hex]) => ({ name, inks: hex.split(' ').map((code) => '#' + code) }))
@@ -55,7 +57,7 @@ export function makeOrnaments(tone = 0) {
     sky,
   ] = palettes[tone].inks
   const list = [],
-    cats = ['圣诞', '甜点', '家具', '伙伴', '烘焙', '星光', '冰雪', '花房']
+    cats = [tr('圣诞'), tr('甜点'), tr('家具'), tr('伙伴'), tr('烘焙'), tr('星光'), tr('冰雪'), tr('花房')]
   const add = (id, name, k, w, art) =>
     list.push({
       id,
@@ -105,7 +107,7 @@ export function makeOrnaments(tone = 0) {
     )
   add(
     'tree',
-    '圣诞树',
+    tr('圣诞树'),
     0,
     26,
     box(42, 72, 16, 26, brown) +
@@ -125,7 +127,7 @@ export function makeOrnaments(tone = 0) {
   )
   add(
     'wreath',
-    '松枝花环',
+    tr('松枝花环'),
     0,
     14,
     row(
@@ -143,7 +145,7 @@ export function makeOrnaments(tone = 0) {
   )
   add(
     'stocking',
-    '圣诞袜',
+    tr('圣诞袜'),
     0,
     11,
     l('M31 22Q15 3 30 5Q38 5 35 22', fir, 5) +
@@ -154,7 +156,7 @@ export function makeOrnaments(tone = 0) {
   )
   add(
     'gift',
-    '丝带礼盒',
+    tr('丝带礼盒'),
     0,
     15,
     box(14, 38, 72, 54, fir, 6) +
@@ -167,7 +169,7 @@ export function makeOrnaments(tone = 0) {
   )
   add(
     'bell',
-    '金铃铛',
+    tr('金铃铛'),
     0,
     10,
     dot(50, 84, 10, brown) +
@@ -177,11 +179,11 @@ export function makeOrnaments(tone = 0) {
       box(12, 72, 76, 11, yellow, 5) +
       at(50, 20, 1.3, bow)
   )
-  add('star', '星星挂灯', 0, 10, l('M50 4V30', brown, 4) + at(50, 56, 2.8, star) + at(50, 24, 0.75, bow))
+  add('star', tr('星星挂灯'), 0, 10, l('M50 4V30', brown, 4) + at(50, 56, 2.8, star) + at(50, 24, 0.75, bow))
   const gingerLine = 'M33 86L50 60L67 86M19 42L50 52L81 42'
   add(
     'ginger',
-    '姜饼人',
+    tr('姜饼人'),
     1,
     12,
     l(gingerLine, brown, 24) +
@@ -197,7 +199,7 @@ export function makeOrnaments(tone = 0) {
   )
   add(
     'cake',
-    '草莓蛋糕',
+    tr('草莓蛋糕'),
     1,
     13,
     dot(50, 81, 46, ice, 11) +
@@ -209,10 +211,10 @@ export function makeOrnaments(tone = 0) {
       ) +
       row(3, (i) => at(i * 21 - 21, 5 - 6 * (i % 2), 1, berry + dot(55, 22, 6, leaf, 3)))
   )
-  add('mint', '薄荷糖', 1, 10, at(-38, -38, 1.76, candy))
+  add('mint', tr('薄荷糖'), 1, 10, at(-38, -38, 1.76, candy))
   add(
     'cane',
-    '拐杖糖',
+    tr('拐杖糖'),
     1,
     11,
     l('M31 87V31C31 3 77 3 77 35', red, 22) +
@@ -221,7 +223,7 @@ export function makeOrnaments(tone = 0) {
   )
   add(
     'cocoa',
-    '热可可',
+    tr('热可可'),
     1,
     11,
     l('M34 26q-7 -6 0 -16M53 26q-6 -9 1 -20', cream, 4) +
@@ -235,7 +237,7 @@ export function makeOrnaments(tone = 0) {
   )
   add(
     'house',
-    '糖霜小屋',
+    tr('糖霜小屋'),
     1,
     15,
     p('M13 91V42L50 11L87 42V91Z', camel, brown, 4) +
@@ -247,7 +249,7 @@ export function makeOrnaments(tone = 0) {
   )
   add(
     'chair',
-    '绒布沙发',
+    tr('绒布沙发'),
     2,
     19,
     mirror(box(17, 75, 9, 21, brown)) +
@@ -261,7 +263,7 @@ export function makeOrnaments(tone = 0) {
   )
   add(
     'lamp',
-    '落地灯',
+    tr('落地灯'),
     2,
     15,
     dot(50, 90, 24, brown, 6) +
@@ -276,7 +278,7 @@ export function makeOrnaments(tone = 0) {
   )
   add(
     'fire',
-    '暖炉',
+    tr('暖炉'),
     2,
     24,
     box(10, 24, 80, 67, clay) +
@@ -292,7 +294,7 @@ export function makeOrnaments(tone = 0) {
   )
   add(
     'clock',
-    '布谷鸟钟',
+    tr('布谷鸟钟'),
     2,
     12,
     box(23, 27, 54, 44, brown) +
@@ -304,7 +306,7 @@ export function makeOrnaments(tone = 0) {
   )
   add(
     'rug',
-    '花纹地毯',
+    tr('花纹地毯'),
     2,
     26,
     dot(50, 50, 49, red, 23) +
@@ -314,7 +316,7 @@ export function makeOrnaments(tone = 0) {
   )
   add(
     'books',
-    '故事书架',
+    tr('故事书架'),
     2,
     17,
     box(10, 13, 80, 78, brown) +
@@ -333,7 +335,7 @@ export function makeOrnaments(tone = 0) {
   const body = (c) => dot(50, 72, 28, c, 22) + dot(50, 74, 17, cream, 14) + mirror(dot(30, 86, 12, c, 9))
   add(
     'cat',
-    '橘猫',
+    tr('橘猫'),
     3,
     14,
     l('M65 80Q95 78 88 54', camel, 13) +
@@ -347,7 +349,7 @@ export function makeOrnaments(tone = 0) {
   )
   add(
     'bear',
-    '绒绒熊',
+    tr('绒绒熊'),
     3,
     14,
     body(tan) +
@@ -360,7 +362,7 @@ export function makeOrnaments(tone = 0) {
   )
   add(
     'snowman',
-    '雪人',
+    tr('雪人'),
     3,
     15,
     l('M10 49L90 74M15 76L87 47', brown, 5) +
@@ -379,7 +381,7 @@ export function makeOrnaments(tone = 0) {
   )
   add(
     'bunny',
-    '小白兔',
+    tr('小白兔'),
     3,
     13,
     body(ice) +
@@ -390,7 +392,7 @@ export function makeOrnaments(tone = 0) {
   )
   add(
     'deer',
-    '驯鹿',
+    tr('驯鹿'),
     3,
     15,
     body(tan) +
@@ -403,7 +405,7 @@ export function makeOrnaments(tone = 0) {
   )
   add(
     'penguin',
-    '企鹅',
+    tr('企鹅'),
     3,
     13,
     mirror(dot(34, 88, 13, honey, 6)) +
@@ -446,7 +448,7 @@ export function makeOrnaments(tone = 0) {
     )
   add(
     'mixer',
-    '厨师机',
+    tr('厨师机'),
     4,
     15,
     box(10, 80, 80, 13, wine, 5) +
@@ -465,7 +467,7 @@ export function makeOrnaments(tone = 0) {
   )
   add(
     'tray',
-    '曲奇盘',
+    tr('曲奇盘'),
     4,
     12,
     box(4, 16, 92, 68, brown, 8) +
@@ -475,7 +477,7 @@ export function makeOrnaments(tone = 0) {
   )
   add(
     'jar',
-    '蜂蜜罐',
+    tr('蜂蜜罐'),
     4,
     10,
     box(19, 25, 62, 68, brown, 15) +
@@ -493,7 +495,7 @@ export function makeOrnaments(tone = 0) {
   )
   add(
     'teapot',
-    '茶壶',
+    tr('茶壶'),
     4,
     12,
     l('M72 40Q99 31 93 54Q91 68 74 68', fir, 6) +
@@ -509,7 +511,7 @@ export function makeOrnaments(tone = 0) {
   )
   add(
     'pie',
-    '苹果派',
+    tr('苹果派'),
     4,
     12,
     p('M7 50H93L80 80H20Z', clay) +
@@ -537,7 +539,7 @@ export function makeOrnaments(tone = 0) {
   )
   add(
     'pudding',
-    '圣诞布丁',
+    tr('圣诞布丁'),
     4,
     12,
     dot(50, 81, 46, ice, 11) +
@@ -551,7 +553,7 @@ export function makeOrnaments(tone = 0) {
   )
   add(
     'telescope',
-    '望远镜',
+    tr('望远镜'),
     5,
     22,
     l('M20 93L47 48L74 93M47 48V90', brown, 6) +
@@ -572,7 +574,7 @@ export function makeOrnaments(tone = 0) {
   )
   add(
     'moon',
-    '月牙灯',
+    tr('月牙灯'),
     5,
     16,
     l('M43 2V18', honey, 3) +
@@ -584,7 +586,7 @@ export function makeOrnaments(tone = 0) {
   )
   add(
     'lantern',
-    '提灯',
+    tr('提灯'),
     5,
     12,
     dot(50, 20, 14, indigo) +
@@ -602,7 +604,7 @@ export function makeOrnaments(tone = 0) {
   )
   add(
     'globe',
-    '水晶球',
+    tr('水晶球'),
     5,
     14,
     dot(50, 42, 39, blue) +
@@ -619,7 +621,7 @@ export function makeOrnaments(tone = 0) {
   )
   add(
     'fairy',
-    '星精灵',
+    tr('星精灵'),
     5,
     13,
     mirror(p('M43 54Q-2 13 8 57Q11 73 32 72Q17 90 43 81Z', ice, sky, 2)) +
@@ -633,7 +635,7 @@ export function makeOrnaments(tone = 0) {
   )
   add(
     'cloud',
-    '星云挂饰',
+    tr('星云挂饰'),
     5,
     17,
     row(
@@ -650,7 +652,7 @@ export function makeOrnaments(tone = 0) {
   )
   add(
     'skis',
-    '滑雪板',
+    tr('滑雪板'),
     6,
     22,
     mirror(
@@ -667,7 +669,7 @@ export function makeOrnaments(tone = 0) {
   )
   add(
     'skates',
-    '冰鞋',
+    tr('冰鞋'),
     6,
     14,
     l('M21 75V88M65 75V88M9 89H80q13 0 12 -10', sky, 6) +
@@ -679,7 +681,7 @@ export function makeOrnaments(tone = 0) {
   )
   add(
     'sled',
-    '小雪橇',
+    tr('小雪橇'),
     6,
     18,
     l('M20 54V74H82Q97 74 93 60M67 55V74', wine, 6) +
@@ -691,7 +693,7 @@ export function makeOrnaments(tone = 0) {
   )
   add(
     'mittens',
-    '手套',
+    tr('手套'),
     6,
     12,
     l('M23 35Q47 -20 78 35', cream, 3) +
@@ -706,7 +708,7 @@ export function makeOrnaments(tone = 0) {
   )
   add(
     'snowflake',
-    '冰晶',
+    tr('冰晶'),
     6,
     11,
     row(6, (i) =>
@@ -719,7 +721,7 @@ export function makeOrnaments(tone = 0) {
   )
   add(
     'scarf',
-    '格围巾',
+    tr('格围巾'),
     6,
     13,
     mirror(
@@ -743,10 +745,10 @@ export function makeOrnaments(tone = 0) {
     at(50, 80, 0.56, star)
   const frond =
     p('M50 62Q32 22 50 3Q70 23 50 62', leaf, fir, 2) + l('M50 55V18M50 39L58 30M50 31L43 23', sage, 2)
-  add('fern', '蕨草盆栽', 7, 15, mirror(rotate(-66, frond) + rotate(-33, frond)) + frond + pot)
+  add('fern', tr('蕨草盆栽'), 7, 15, mirror(rotate(-66, frond) + rotate(-33, frond)) + frond + pot)
   add(
     'poinsettia',
-    '圣诞红',
+    t('圣诞红', 'Poinsettia', 'Weihnachtsstern', 'Poinsettia', 'Stella di Natale'),
     7,
     15,
     leafPair +
@@ -761,7 +763,7 @@ export function makeOrnaments(tone = 0) {
   )
   add(
     'hanging',
-    '常春藤',
+    tr('常春藤'),
     7,
     16,
     l('M21 44L50 2L79 44M50 3V46', yellow, 2) +
@@ -779,7 +781,7 @@ export function makeOrnaments(tone = 0) {
   )
   add(
     'table',
-    '木餐桌',
+    tr('木餐桌'),
     7,
     29,
     mirror(box(14, 51, 9, 40, brown) + box(15, 59, 4, 28, camel)) +
@@ -791,7 +793,7 @@ export function makeOrnaments(tone = 0) {
   )
   add(
     'bench',
-    '花园长椅',
+    tr('花园长椅'),
     7,
     25,
     mirror(l('M12 81L17 31M17 61Q-3 41 20 48', fir, 5) + box(24, 64, 6, 12, fir)) +
@@ -803,7 +805,7 @@ export function makeOrnaments(tone = 0) {
   )
   add(
     'watering',
-    '洒水壶',
+    tr('洒水壶'),
     7,
     13,
     l('M65 50Q91 11 95 46Q97 65 69 69M35 39Q36 11 57 18Q72 21 72 43', fir, 6) +

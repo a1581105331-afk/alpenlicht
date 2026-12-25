@@ -1,0 +1,423 @@
+/* 入口的语言和全镇频道共用工具栏，避开步行时的在线人数与方向摇杆。 */
+#villageTools {
+  position: absolute;
+  display: flex;
+  gap: 8px;
+  right: calc(var(--pad) + 50px);
+  top: calc(90px + env(safe-area-inset-top));
+}
+#world.walking #villageTools {
+  right: calc(var(--pad) + 216px);
+}
+#world.racing #villageTools {
+  display: none;
+}
+#villageTools .glass {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 42px;
+  min-height: 42px;
+  padding: 0;
+  min-width: 42px;
+}
+#villageTools .languagePicker {
+  font: 600 12px system-ui;
+  gap: 6px;
+  padding: 0 13px;
+}
+#languageCode {
+  display: inline;
+  margin: 0;
+}
+#language {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  font: 16px system-ui;
+}
+.languagePicker:focus-within {
+  outline: 2px solid #ffcf7e;
+  outline-offset: 2px;
+}
+#unreadChat {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  background: #ffe2a0;
+  color: #192538;
+  min-width: 19px;
+  border-radius: 20px;
+  font: bold 12px/19px system-ui;
+}
+#chatPreview {
+  position: fixed;
+  z-index: 70;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 21px;
+  max-width: min(450px, 90vw);
+  background: #0b2139ee;
+  color: #fff6df;
+  font-size: 14px;
+  padding: 10px 17px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  box-shadow: 0 5px 23px #051a3066;
+}
+#world.walking:not(.racing) ~ #chatPreview {
+  bottom: calc(5% + 112px + env(safe-area-inset-bottom));
+}
+#world:is(.in-winter, .racing) ~ #chatPreview,
+body:has(#room:not([hidden])) #chatPreview {
+  pointer-events: none;
+  bottom: calc(21% + env(safe-area-inset-bottom));
+}
+#townChat {
+  color: #f9f5ea;
+  background: #0c233bef;
+  backdrop-filter: blur(20px);
+  border: 1px solid #f3e4c237;
+  border-radius: 23px;
+  width: min(398px, 94vw);
+  height: min(490px, 92dvh);
+  padding: 18px;
+  overflow: auto;
+  box-shadow: 0 17px 90px #030b1977;
+}
+#townChat[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+#townChat::backdrop {
+  background: #04112640;
+}
+#townChat :is(p, h2) {
+  margin: 0;
+}
+#townChat header,
+#townChat form,
+#townChat footer {
+  display: flex;
+  gap: 9px;
+  justify-content: space-between;
+  align-items: center;
+}
+#townChat h2 {
+  font: 600 19px/1.25 system-ui;
+}
+#townChat header button {
+  font: 25px/1 Georgia;
+  min-width: 38px;
+  height: 38px;
+  border-radius: 100%;
+  background: #ffffff16;
+}
+#townChat :is(footer, #chatStatus, .chatScope, time) {
+  font-size: 12px;
+  color: #c8d9ed;
+}
+#townChat .chatScope {
+  color: #ffd597;
+  line-height: 1.45;
+}
+#chatHistory {
+  flex: 1;
+  min-height: 65px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-block: 1px solid #f5e5cd21;
+  padding: 4px 3px;
+}
+#chatHistory article {
+  margin: 8px 0 12px;
+  overflow-wrap: anywhere;
+}
+#chatHistory .own {
+  text-align: right;
+}
+#chatHistory b {
+  color: #89d9e8;
+  font-size: 13px;
+}
+#chatHistory .own b {
+  color: #ffda8b;
+}
+#chatHistory time {
+  margin-inline-start: 8px;
+}
+#townChat #chatHistory p {
+  background: #ffffff10;
+  margin-top: 3px;
+  padding: 7px 11px;
+  border-radius: 4px 14px 14px;
+  width: fit-content;
+  max-width: 94%;
+  text-align: start;
+  user-select: text;
+}
+#townChat #chatHistory .own p {
+  margin-left: auto;
+  background: #345471;
+  border-radius: 14px 4px 14px 14px;
+}
+#townChat #chatEmpty {
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  top: 44%;
+  text-align: center;
+  color: #c8d9ed;
+  font-size: 14px;
+}
+#chatText {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid #fff4;
+  border-radius: 20px;
+  background: #05172e75;
+  font: 16px/1.3 system-ui;
+  padding: 10px 13px;
+  color: #fff;
+}
+#chatText::placeholder {
+  color: #c2d3e4;
+}
+#townChat .ivory {
+  font-size: 14px;
+  padding: 8px 16px;
+  min-height: 42px;
+}
+#townChat .chatError {
+  color: #ffbaa9;
+  font-size: 13px;
+}
+#townChat .chatError:empty {
+  display: none;
+}
+#townChat footer {
+  font-variant-numeric: tabular-nums;
+}
+html:not(:lang(zh)) #name {
+  letter-spacing: 0.01em;
+}
+html:not(:lang(zh)) .brand b {
+  letter-spacing: 0.03em;
+}
+html:not(:lang(zh)) .brand span {
+  letter-spacing: 0.12em;
+}
+html:not(:lang(zh)) #panel :is(h2, button, p) {
+  overflow-wrap: anywhere;
+}
+html:not(:lang(zh)) #panel .tile {
+  gap: 9px;
+  text-align: left;
+}
+html:not(:lang(zh)) #panel .postnote {
+  white-space: normal;
+  line-height: 1.2;
+}
+html:not(:lang(zh)) #panel .roomToggles button {
+  font-size: 12px;
+  line-height: 1.3;
+  padding: 6px 5px;
+  white-space: normal;
+}
+html:not(:lang(zh)) #keyLabel {
+  max-width: min(32vw, 310px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html:not(:lang(zh)) .top nav button {
+  padding-inline: clamp(9px, 1.6vw, 22px);
+}
+html:not(:lang(zh)) .top nav {
+  gap: 6px;
+}
+@media (max-width: 850px) {
+  html:not(:lang(zh)) .top nav button {
+    font-size: 13px;
+  }
+  html:not(:lang(zh)) .brand svg {
+    display: none;
+  }
+  html:not(:lang(zh)) .top nav .glass span {
+    display: none;
+  }
+  #world.walking #villageTools {
+    top: calc(192px + env(safe-area-inset-top));
+    right: var(--pad);
+  }
+  html:not(:lang(zh)) #overlook .village-actions button {
+    font-size: 14px;
+    gap: 5px;
+    padding-inline: 12px;
+  }
+}
+@media (max-width: 720px) {
+  html:not(:lang(zh)) #overlook {
+    display: block;
+  }
+  html:not(:lang(zh)) #world .paths button {
+    font-size: 12px;
+    white-space: normal;
+    padding: 5px 8px;
+    line-height: 1.2;
+  }
+  html:not(:lang(zh)) #world .paths {
+    max-width: calc(100vw - 32px);
+    right: 16px;
+  }
+  html:not(:lang(zh)) #world .paths #explore {
+    max-width: 34vw;
+  }
+}
+@media (max-width: 600px) {
+  #villageTools {
+    top: calc(71px + env(safe-area-inset-top));
+  }
+  #world.walking #villageTools {
+    top: calc(170px + env(safe-area-inset-top));
+  }
+  #world.walking:has(#sparkInfo:not(:empty)) #villageTools {
+    top: calc(198px + env(safe-area-inset-top));
+  }
+  #villageTools .glass {
+    height: 40px;
+    min-height: 40px;
+    min-width: 40px;
+  }
+  #villageTools .languagePicker {
+    padding: 0 9px;
+  }
+  #keychain {
+    max-width: calc(100vw - 2 * var(--pad) - 175px);
+  }
+  #keychain #keyLabel {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #keychain svg {
+    flex: none;
+  }
+  html:not(:lang(zh)) #world {
+    --pad: 14px;
+  }
+  html:not(:lang(zh)) .brand b {
+    font-size: 15px;
+  }
+  html:not(:lang(zh)) .top nav button {
+    font-size: 12px;
+    padding: 7px 9px;
+  }
+  html:not(:lang(zh)) #overlook .village-actions button {
+    padding-inline: 8px;
+    white-space: normal;
+    line-height: 1.2;
+  }
+  html:not(:lang(zh)) #overlook .enter span {
+    display: none;
+  }
+  html:not(:lang(zh)) #keychain {
+    max-width: calc(100vw - 199px);
+    padding-inline: 9px;
+  }
+}
+@media (max-width: 420px) {
+  html:not(:lang(zh)) .brand {
+    display: none;
+  }
+  html:not(:lang(zh)) .top nav {
+    width: 100%;
+  }
+  html:not(:lang(zh)) .top nav button {
+    flex: auto;
+  }
+  #world.walking #villageTools {
+    gap: 5px;
+  }
+  #world.walking #villageTools .languagePicker svg {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  #villageTools .languagePicker svg {
+    display: none;
+  }
+  #villageTools {
+    gap: 4px;
+  }
+  #keychain {
+    padding-inline: 7px;
+    max-width: 125px;
+  }
+  #world.walking #keychain {
+    max-width: calc(100vw - 214px);
+  }
+}
+@media (max-height: 545px) {
+  #world.walking #villageTools {
+    right: var(--pad);
+    top: calc(137px + env(safe-area-inset-top));
+  }
+  html:not(:lang(zh)) .top nav button {
+    padding: 7px 9px;
+  }
+  #townChat[open] {
+    padding: 10px 14px;
+    gap: 5px;
+  }
+  #townChat .chatScope {
+    display: none;
+  }
+}
+@media (max-height: 545px) and (max-width: 740px) {
+  html:not(:lang(zh)) .brand {
+    display: none;
+  }
+  html:not(:lang(zh)) .top {
+    justify-content: flex-end;
+  }
+  html:not(:lang(zh)) #world.walking #perspective {
+    left: var(--pad);
+    max-width: 115px;
+  }
+  html:not(:lang(zh)) #perspective svg {
+    display: none;
+  }
+}
+#chatCount {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.snowGuide {
+  max-width: 176px;
+  white-space: normal;
+  line-height: 1.22;
+}
+html:not(:lang(zh)) .keys {
+  max-width: 26vw;
+  white-space: normal;
+  text-align: center;
+  left: 35%;
+  line-height: 1.35;
+}
+@media (max-width: 780px) and (max-height: 545px) {
+  html:not(:lang(zh)) #perspective {
+    font-size: 11px;
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 650px) and (max-height: 355px) {
+  html:not(:lang(zh)) #world.walking #perspective {
+    max-width: 108px;
+  }
+}

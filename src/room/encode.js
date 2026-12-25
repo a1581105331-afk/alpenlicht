@@ -1,4 +1,5 @@
 /** @file 浏览器不支持 Canvas 原生 WebP 编码时，按需加载本地 WASM 编码器。 */
+import { t } from '../i18n.js'
 
 import init from '@jsquash/webp/codec/enc/webp_enc.js'
 import wasmBinary from '@jsquash/webp/codec/enc/webp_enc.wasm'
@@ -15,7 +16,16 @@ let loading
 export async function encode({ data, width, height }, quality) {
   const lib = await (loading ??= init({ wasmBinary, noInitialRun: true }))
   const out = lib.encode(data, width, height, { ...defaultOptions, quality: Math.round(quality * 100) })
-  if (!out) throw new Error('这张照片无法压缩，请换一张。')
+  if (!out)
+    throw new Error(
+      t(
+        '这张照片无法压缩，请换一张。',
+        'Can’t compress this photo. Choose another.',
+        'Dieses Foto lässt sich nicht komprimieren. Wähle ein anderes.',
+        'Compression impossible. Choisis une autre photo.',
+        'Impossibile comprimere la foto. Scegline un’altra.'
+      )
+    )
   if (out.byteLength > 48 * 1024) return ''
   let str = ''
   for (let i = 0; i < out.length; i += 8192) str += String.fromCharCode(...out.subarray(i, i + 8192))

@@ -1,5 +1,7 @@
 /** @file 三镇布局的共同数据源，供三维场景、寻路和二维地图使用。 */
 
+import { t as tr } from '../i18n.js'
+
 /**
  * 按镇号索引的街区配置。houses 保存 [x, z, 朝向]，房间号除以 4 向下取整得到住宅编号。
  * 角度以弧度表示，view 末项为以度表示的相机视场角。
@@ -18,7 +20,7 @@ export const districts = [
     view: [2, 15, 42, 0.016, -0.095, 54],
     entry: [-0.27, 21, 0.01, 0.14],
     square: [0.65, 7.9],
-    activity: '领热可可',
+    activity: tr('领热可可', 'Hot cocoa', 'Heißer Kakao', 'Chocolat chaud', 'Cioccolata calda'),
     spot: [3.28, 6.68],
     direction: [-0.67, 0.02],
   },
@@ -34,7 +36,7 @@ export const districts = [
     view: [-5.8, 15.4, 35, -0.195, -0.155, 62],
     entry: [0.13, 21, 0.022, 0.195],
     square: [0.4, 5.85],
-    activity: '七桥护灯',
+    activity: tr('七桥护灯', 'Seven Bridges', 'Sieben Brücken', 'Sept ponts', 'Sette ponti'),
     spot: [1.98, 11.71],
     direction: [-1.28, -0.275],
   },
@@ -50,7 +52,13 @@ export const districts = [
     view: [4.4, 18, 36, 0.145, -0.192, 65],
     entry: [0.25, 21, 0.055, 0.14],
     square: [0.6, 5.75],
-    activity: '月光冰壶',
+    activity: tr(
+      '月光冰壶',
+      'Moonlight Curling',
+      'Mondschein-Curling',
+      'Curling au clair de lune',
+      'Curling al chiaro di luna'
+    ),
     spot: [0, 15.7],
     direction: [0, 0.07],
   },

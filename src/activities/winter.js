@@ -1,5 +1,7 @@
 /** @file 两个小镇挑战共用的开局、暂停与结算界面。仅进入活动时加载。 */
 
+import { t as tr } from '../i18n.js'
+
 const button = (cmd, label, cls = '') =>
   `<button type="button" data-round="${cmd}" class="${cls}">${label}</button>`
 const icons = {
@@ -51,7 +53,7 @@ export function openWinter(engine, { guide, createRound }, onExit) {
     currentSeed
   root.className = guide.id
   root.innerHTML = `<div class="w-game"></div>
-    <div class="w-nav">${button('pause', '<i></i>暂停')}${button('leave', '退出')}</div>
+    <div class="w-nav">${button('pause', tr('<i></i>暂停', '<i></i>Pause', '<i></i>Pause', '<i></i>Pause', '<i></i>Pausa'))}${button('leave', tr('退出', 'Exit', 'Ende', 'Quitter', 'Esci'))}</div>
     <div class="w-cover"><div class="w-card" role="dialog" aria-labelledby="w-title"></div></div>`
   const game = root.querySelector('.w-game')
   const cover = root.querySelector('.w-cover')
@@ -93,20 +95,30 @@ export function openWinter(engine, { guide, createRound }, onExit) {
       `<p>${guide.intro}</p>
       <div class="w-levels">${choices}</div>
       <div class="w-challenge">${guide.notes[level]}</div>
-      ${river ? `<div class="w-seed"><span>${seed === today ? '今日水路 · ' + (day.getMonth() + 1) + ' 月 ' + day.getDate() + ' 日' : '随机水路 · ' + String(seed).slice(-5)}</span>${button('seed', seed === today ? '换条水路 ↻' : '回到今日水路')}</div>` : ''}
+      ${river ? `<div class="w-seed"><span>${seed === today ? tr('今日水路 · {0} 月 {1} 日', 'Today · {0}/{1}', 'Heute · {1}.{0}.', 'Jour · {1}/{0}', 'Oggi · {1}/{0}', day.getMonth() + 1, day.getDate()) : tr('随机水路 · ', 'Random · ', 'Zufällig · ', 'Aléatoire · ', 'Casuale · ') + String(seed).slice(-5)}</span>${button('seed', seed === today ? tr('换条水路 ↻', 'New course ↻', 'Neue Route ↻', 'Autre parcours ↻', 'Cambia rotta ↻') : tr('回到今日水路', 'Today’s course', 'Tagesroute', 'Parcours du jour', 'Percorso di oggi'))}</div>` : ''}
       ${best ? `<small class="w-best">${best}</small>` : ''}
       <div class="w-how">${guide.tips}</div>`,
       button('start', guide.start, 'w-primary'),
-      `<div class="w-foot">${button('walk', guide.stroll)}${button('exit', '返回小镇')}</div>`
+      `<div class="w-foot">${button('walk', guide.stroll)}${button('exit', tr('返回小镇', 'Back to town', 'Zurück zum Ort', 'Au village', 'Al paese'))}</div>`
     )
   }
   function pause(leaving = false) {
     if (mode !== 'play') return
     cardView(
       'pause',
-      leaving ? '要结束这一场吗？' : '暂停中',
-      `<p>${leaving ? '本场进度不会保存。' : guide.intro}</p><div class="w-how">${guide.tips}</div>`,
-      button('resume', '继续', 'w-primary') + button('again', '重新开始') + button('exit', '返回小镇')
+      leaving
+        ? tr(
+            '要结束这一场吗？',
+            'End this game?',
+            'Spiel beenden?',
+            'Quitter la partie ?',
+            'Terminare la partita?'
+          )
+        : tr('暂停中', 'Paused', 'Pause', 'En pause', 'Pausa'),
+      `<p>${leaving ? tr('本场进度不会保存。', 'This game won’t be saved.', 'Diese Runde wird nicht gespeichert.', 'Cette partie ne sera pas sauvegardée.', 'Questa partita non verrà salvata.') : guide.intro}</p><div class="w-how">${guide.tips}</div>`,
+      button('resume', tr('继续', 'Resume', 'Weiter', 'Reprendre', 'Riprendi'), 'w-primary') +
+        button('again', tr('重新开始', 'Restart', 'Neu starten', 'Recommencer', 'Ricomincia')) +
+        button('exit', tr('返回小镇', 'Back to town', 'Zurück zum Ort', 'Au village', 'Al paese'))
     )
   }
   function finish({ title, body, next }) {
@@ -115,11 +127,30 @@ export function openWinter(engine, { guide, createRound }, onExit) {
       title,
       body,
       next
-        ? button('advance', next, 'w-primary') + button('exit', '返回小镇')
-        : button('again', river ? '同路再战' : '再来一场', 'w-primary') +
-            button('settings', '选择难度') +
-            button('exit', '返回小镇'),
-      !next && river ? button('random', '换一条水路出发', 'w-text') : ''
+        ? button('advance', next, 'w-primary') +
+            button('exit', tr('返回小镇', 'Back to town', 'Zurück zum Ort', 'Au village', 'Al paese'))
+        : button(
+            'again',
+            river
+              ? tr('同路再战', 'Retry this course', 'Route wiederholen', 'Même parcours', 'Stesso percorso')
+              : tr('再来一场', 'Play again', 'Noch mal', 'Rejouer', 'Rigioca'),
+            'w-primary'
+          ) +
+            button('settings', tr('选择难度', 'Difficulty', 'Stufe wählen', 'Difficulté', 'Difficoltà')) +
+            button('exit', tr('返回小镇', 'Back to town', 'Zurück zum Ort', 'Au village', 'Al paese')),
+      !next && river
+        ? button(
+            'random',
+            tr(
+              '换一条水路出发',
+              'Start a new course',
+              'Neue Route starten',
+              'Nouveau parcours',
+              'Parti su un nuovo percorso'
+            ),
+            'w-text'
+          )
+        : ''
     )
   }
   function disposeRound() {

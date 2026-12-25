@@ -1,5 +1,7 @@
 /** @file 地图面板的目的地筛选、路线预览和实时旅人标记。 */
 
+import { t as tr } from '../i18n.js'
+
 import { paintAtlas, project, unproject, W, H } from './atlas-art.js'
 import { destinations, travelers, measure } from './atlas-points.js'
 import { panAndZoom } from './atlas-controls.js'
@@ -35,7 +37,12 @@ const icon = (id) =>
 const tag = (at) => 'left:' + (at[0] * 100) / W + '%;top:' + (at[1] * 100) / H + '%'
 const fraction = ([x, y]) => [x / W, y / H]
 const clean = (a) => a.map((n) => +n.toFixed(2))
-const tabs = ['游览', '小屋', '雪人', '旅人']
+const tabs = [
+  tr('游览', 'Sights', 'Orte', 'Visite', 'Visita'),
+  tr('小屋', 'Chalets', 'Chalets', 'Chalets', 'Chalet'),
+  tr('雪人', 'Guides', 'Guides', 'Guides', 'Guide'),
+  tr('旅人', 'People', 'Gäste', 'Visiteurs', 'Persone'),
+]
 const landmarkPins = [
   [500, 393],
   [536, 457],
@@ -65,33 +72,38 @@ export function openAtlas({ engine, t, profile, houses, state, popup, panel, con
   const { from, heading, route, shops, meetSpot } = engine.streetPlan()
   const player = project(from)
   const zooms = [
-    ['center', '定位自己', 'aim'],
-    ['in', '放大', 'plus'],
-    ['out', '缩小', 'minus'],
-    ['fit', '全图', 'fit'],
+    [
+      'center',
+      tr('定位自己', 'Show my location', 'Standort anzeigen', 'Ma position', 'La mia posizione'),
+      'aim',
+    ],
+    ['in', tr('放大', 'Zoom in', 'Vergrößern', 'Agrandir', 'Ingrandisci'), 'plus'],
+    ['out', tr('缩小', 'Zoom out', 'Verkleinern', 'Réduire', 'Riduci'), 'minus'],
+    ['fit', tr('全图', 'Full map', 'Gesamtkarte', 'Plan entier', 'Mappa intera'), 'fit'],
   ]
+  const legend = `<i></i>${tr('我在这里', 'I’m here', 'Standort', 'Ma position', 'Sono qui')}<span></span>${tr('步行路线', 'Walk', 'Fußweg', 'À pied', 'A piedi')}`
   const local = state().me?.home === t
   popup(
-    '小镇地图',
+    tr('小镇地图', 'Town map', 'Ortsplan', 'Plan du village', 'Mappa del paese'),
     `<div class="atlas">
-  <div class="a-window" tabindex="0" aria-label="小镇导览图，点地标或雪路选目的地，放大后可拖动">
+  <div class="a-window" tabindex="0" aria-label="${tr('小镇导览图，点地标或雪路选目的地，放大后可拖动', 'Choose a landmark or path, zoom in and drag to explore', 'Wähle einen Ort oder Weg. Zum Verschieben vergrößern und ziehen', 'Choisis un lieu ou un chemin. Agrandis et fais glisser le plan', 'Scegli una meta o un sentiero. Ingrandisci e trascina la mappa')}">
    <div class="a-sheet">
-    <canvas role="img" aria-label="${profile[0]}的雪山、街巷、商铺和木屋"></canvas>
+    <canvas role="img" aria-label="${tr('{0}的雪山、街巷、商铺和木屋', 'Mountains, streets, shops and chalets of {0}', 'Berge, Gassen, Läden und Chalets in {0}', 'Montagnes, rues, boutiques et chalets de {0}', 'Montagne, strade, negozi e chalet di {0}', profile[0])}"></canvas>
     <svg class="a-path" viewBox="0 0 1000 840" aria-hidden="true"></svg>
     <div class="a-labels"></div><div class="a-people"></div>
-    <div class="a-you" style="${tag(player)}" aria-label="我的位置"><i style="transform:rotate(${-heading}rad)"></i></div>
+    <div class="a-you" style="${tag(player)}" aria-label="${tr('我的位置', 'My location', 'Mein Standort', 'Ma position', 'Dove sono')}"><i style="transform:rotate(${-heading}rad)"></i></div>
    </div>
-   <div class="a-town"><small>${profile[1]}</small><strong>${profile[0]}</strong></div>
+   <div class="a-town">${profile[1] === profile[0] ? '' : '<small>' + profile[1] + '</small>'}<strong>${profile[0]}</strong></div>
    <div class="a-compass" aria-hidden="true">N<svg width="32" height="39" viewBox="0 0 32 39"><path d="M16 1 29 35 16 26 3 35Z" fill="#ffefd2" stroke="#27394d" stroke-width="1.6"/><path d="M16 3v22L5 32Z" fill="#be382e"/></svg></div>
    <div class="a-zooms">${zooms.map(([key, name, g]) => `<button type="button" data-zoom="${key}" aria-label="${name}" title="${name}">${icon(g)}</button>`).join('')}</div>
-   <div class="a-key"><i></i>我在这里<span></span>步行路线</div>
+   <div class="a-key">${legend}</div>
   </div>
   <div class="a-aside">
     <div class="a-live"></div>
-    <div class="a-tabs" role="group" aria-label="显示地图图层">${tabs.map((label, i) => `<button data-layer="${i}">${label}</button>`).join('')}</div>
+    <div class="a-tabs" role="group" aria-label="${tr('显示地图图层', 'Map layers', 'Kartenebenen', 'Calques du plan', 'Livelli della mappa')}">${tabs.map((label, i) => `<button data-layer="${i}">${label}</button>`).join('')}</div>
     <div class="a-index"></div>
     <div class="a-card" aria-live="polite"></div>
-    <div class="a-links"><button data-go="view">${icon('view')}观景台</button><button data-go="summit">${icon('gondola')}缆车</button><button data-go="ski">${icon('mount')}滑雪</button><button data-go="home">${icon('home')}${state().me ? (local ? '我的小屋' : '回家') : '入住'}</button></div>
+    <div class="a-links"><button data-go="view">${icon('view')}${tr('观景台', 'View', 'Aussicht', 'Vue', 'Vista')}</button><button data-go="summit">${icon('gondola')}${tr('缆车', 'Gondola', 'Seilbahn', 'Télécabine', 'Cabinovia')}</button><button data-go="ski">${icon('mount')}${tr('滑雪', 'Ski', 'Ski', 'Ski', 'Sci')}</button><button data-go="home">${icon('home')}${state().me ? (local ? tr('我的小屋', 'Chalet', 'Chalet', 'Chalet', 'Chalet') : tr('回家', 'Home', 'Heim', 'Retour', 'A casa')) : tr('入住', 'Move in', 'Einzug', 'Séjour', 'Entra')}</button></div>
   </div>
  </div>`
   )
@@ -138,14 +150,32 @@ export function openAtlas({ engine, t, profile, houses, state, popup, panel, con
     const at = clean(unproject(point))
     if (!route(at).length) {
       const notice = q('.a-key')
-      notice.textContent = '这里走不到，试试旁边的雪路'
+      notice.textContent = tr(
+        '这里走不到，试试旁边的雪路',
+        'Try the nearby snow path',
+        'Versuch den Weg daneben',
+        'Essaie le sentier voisin',
+        'Prova il sentiero vicino'
+      )
       clearTimeout(notice.timer)
       notice.timer = setTimeout(() => {
-        notice.innerHTML = '<i></i>我在这里<span></span>步行路线'
+        notice.innerHTML = legend
       }, 2350)
       return
     }
-    custom = { id: 'point', name: '自选落点', at, note: '沿雪路走到标记处', icon: 'pin' }
+    custom = {
+      id: 'point',
+      name: tr('自选落点', 'My pin', 'Mein Ziel', 'Mon repère', 'Meta scelta'),
+      at,
+      note: tr(
+        '沿雪路走到标记处',
+        'Follow the path to the pin',
+        'Folge dem Weg zur Markierung',
+        'Suis le chemin jusqu’au repère',
+        'Segui il sentiero fino alla meta'
+      ),
+      icon: 'pin',
+    }
     choose('point')
   }
   function choose(id, focus = false) {
@@ -171,15 +201,28 @@ export function openAtlas({ engine, t, profile, houses, state, popup, panel, con
       : ''
     return planned.length
       ? length < 1
-        ? '就在附近'
-        : Math.round(length) + ' 米 · 约 ' + Math.ceil(length / 5.35) + ' 秒'
-      : '暂时无法抵达'
+        ? tr('就在附近', 'Nearby', 'Ganz nah', 'Tout près', 'Qui vicino')
+        : tr(
+            '{0} 米 · 约 {1} 秒',
+            '{0} m · ~{1} s',
+            '{0} m · ca. {1} s',
+            '{0} m · env. {1} s',
+            '{0} m · ~{1} s',
+            Math.round(length),
+            Math.ceil(length / 5.35)
+          )
+      : tr(
+          '暂时无法抵达',
+          'No route available',
+          'Kein Weg verfügbar',
+          'Accès impossible',
+          'Non raggiungibile'
+        )
   }
   function updateCard(p) {
     if (!p) {
       q('.a-path').replaceChildren()
-      card.innerHTML =
-        '<div><strong>相约雪夜</strong><small>旅人走上街道后会出现在这里</small></div><button data-go="bag">我的礼袋</button>'
+      card.innerHTML = `<div><strong>${tr('相约雪夜', 'Meet up', 'Treffpunkt', 'Rencontres', 'Incontri')}</strong><small>${tr('旅人走上街道后会出现在这里', 'People outside appear here', 'Gäste auf der Straße erscheinen hier', 'Les promeneurs apparaissent ici', 'Qui vedrai chi passeggia')}</small></div><button data-go="bag">${tr('我的礼袋', 'Gift bag', 'Geschenke', 'Cadeaux', 'Regali')}</button>`
       return
     }
     const detail = pathFor(p)
@@ -189,7 +232,7 @@ export function openAtlas({ engine, t, profile, houses, state, popup, panel, con
       card.dataset.verb !== (p.verb || '') ||
       !card.querySelector('small[data-meters]')
     ) {
-      card.innerHTML = `<div><strong>${p.name}</strong><small data-meters></small></div><button ${action}>${p.verb || '出发'} ${icon('next')}</button>`
+      card.innerHTML = `<div><strong>${p.name}</strong><small data-meters></small></div><button ${action}>${p.verb || tr('出发', 'Go', 'Los', 'Partir', 'Vai')} ${icon('next')}</button>`
       card.dataset.place = p.id
       card.dataset.verb = p.verb || ''
     }
@@ -212,7 +255,7 @@ export function openAtlas({ engine, t, profile, houses, state, popup, panel, con
       const [x, y] = project(litHome.pin)
       q('.a-labels').insertAdjacentHTML(
         'beforeend',
-        `<button class="a-mine" aria-label="在地图上找我的小屋" title="我的小屋" data-place="${litHome.id}" style="${tag([x - 18, y - 41])}">${icon('home')}</button>`
+        `<button class="a-mine" aria-label="${tr('在地图上找我的小屋', 'Find my chalet', 'Mein Chalet auf der Karte', 'Trouver mon chalet', 'Trova il mio chalet')}" title="${tr('我的小屋', 'Chalet', 'Chalet', 'Chalet', 'Chalet')}" data-place="${litHome.id}" style="${tag([x - 18, y - 41])}">${icon('home')}</button>`
       )
     }
   }
@@ -246,10 +289,11 @@ export function openAtlas({ engine, t, profile, houses, state, popup, panel, con
       groups[group]
         .map(
           (p) => `<div class="a-row" data-current="${selected === p.id}">
-   <button data-place="${p.id}" aria-pressed="${selected === p.id}">${icon(p.icon)}<span><b>${p.name}${p.own ? '<em>我的家</em>' : ''}</b><small>${p.note}</small></span></button>
-   <button data-go="${p.cmd || p.id}" aria-label="${p.verb || '前往'} · ${p.name}" title="${p.verb || '前往'}">${icon('next')}</button></div>`
+   <button data-place="${p.id}" aria-pressed="${selected === p.id}">${icon(p.icon)}<span><b>${p.name}${p.own ? '<em>' + tr('我的家', 'Home', 'Zuhause', 'Chez moi', 'Casa') + '</em>' : ''}</b><small>${p.note}</small></span></button>
+   <button data-go="${p.cmd || p.id}" aria-label="${p.verb || tr('前往', 'Go', 'Los', 'Y aller', 'Vai')} · ${p.name}" title="${p.verb || tr('前往', 'Go', 'Los', 'Y aller', 'Vai')}">${icon('next')}</button></div>`
         )
-        .join('') || '<div class="a-empty">街上还没有其他旅人。<br>约朋友来同一个小镇散步吧。</div>'
+        .join('') ||
+      `<div class="a-empty">${tr('街上还没有其他旅人。', 'No one else is outside.', 'Niemand sonst ist unterwegs.', 'Personne d’autre dans la rue.', 'Non c’è nessun altro in strada.')}<br>${tr('约朋友来同一个小镇散步吧。', 'Invite a friend to this town for a walk.', 'Lade Freunde zum Spaziergang hier ein.', 'Invite tes amis à visiter ce village.', 'Invita gli amici a passeggiare in paese.')}</div>`
     list.scrollTop = top
     list.scrollLeft = x
     drawLabels()
@@ -307,7 +351,18 @@ export function openAtlas({ engine, t, profile, houses, state, popup, panel, con
     const friends = engine.friends(),
       stamp = friends.map((p) => [p.id, p.x, p.z, p.action].join(',')).join('|')
     q('.a-live').textContent =
-      lit.length + ' / 24 盏窗灯　·　' + (connected() ? '同镇 ' + (friends.length + 1) + ' 人' : '正在重连')
+      lit.length +
+      tr(' / 24 盏窗灯　·　', '/24 lit · ', '/24 Lichter · ', '/24 éclairées · ', '/24 accese · ') +
+      (connected()
+        ? tr(
+            '同镇 {0} 人',
+            'In town · {0}',
+            'Im Ort · {0}',
+            'Au village · {0}',
+            'In paese · {0}',
+            friends.length + 1
+          )
+        : tr('正在重连', 'Reconnecting', 'Verbinde…', 'Reconnexion', 'Riconnessione'))
     if (label === lights && stamp === others) return
     const change = label !== lights
     if (change) {

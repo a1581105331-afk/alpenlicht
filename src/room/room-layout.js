@@ -1,16 +1,31 @@
 /** @file 房间的主题、预设家具和二维布局约束。横纵坐标分别按房间宽高的百分比存储。 */
+import { tr } from './room-copy.js'
 
 /**
  * 主题名，数组下标对应存档中的 theme。
  * @type {string[]}
  */
-export const themes = ['焦糖暖木', '冬青绒绿', '蓝调雪夜', '午夜星光', '姜糖奶油', '薄荷晨光']
+export const themes = [
+  tr('焦糖暖木'),
+  tr('冬青绒绿'),
+  tr('蓝调雪夜'),
+  tr('午夜星光'),
+  tr('姜糖奶油'),
+  tr('薄荷晨光'),
+]
 
 /**
  * 按楼栋编号索引的内景名称，换装时保留建筑外壳。
  * @type {string[]}
  */
-export const interiors = ['雪松三角屋架', '鹿角金厅', '石泉拱廊', '雪绒花温室', '林间观景台', '圆糖烘焙坊']
+export const interiors = [
+  tr('雪松三角屋架'),
+  tr('鹿角金厅'),
+  tr('石泉拱廊'),
+  tr('雪绒花温室'),
+  tr('林间观景台'),
+  tr('圆糖烘焙坊'),
+]
 
 /**
  * 楼栋到推荐主题编号的映射。
@@ -96,7 +111,7 @@ const pack = (name, theme, objects) => ({
  * @type {Object[]}
  */
 export const rooms = [
-  pack('壁炉前夜', 0, [
+  pack(tr('壁炉前夜'), 0, [
     ['wreath', 14, 34, 14],
     ['star', 32, 24, 10],
     ['bell', 67, 26, 10],
@@ -110,7 +125,7 @@ export const rooms = [
     ['ginger', 87, 80, 12],
     ['cat', 33, 81, 13],
   ]),
-  pack('冬青书房', 1, [
+  pack(tr('冬青书房'), 1, [
     ['clock', 50, 27, 14],
     ['hanging', 60, 18, 10],
     ['books', 83, 54, 31],
@@ -123,7 +138,7 @@ export const rooms = [
     ['cake', 54, 51, 12],
     ['gift', 84, 81, 14],
   ]),
-  pack('雪场归来', 2, [
+  pack(tr('雪场归来'), 2, [
     ['snowflake', 38, 24, 14],
     ['snowflake', 55, 28, 10],
     ['snowflake', 69, 18, 12],
@@ -136,7 +151,7 @@ export const rooms = [
     ['skates', 42, 76, 15],
     ['lantern', 78, 75, 15],
   ]),
-  pack('流星来信', 3, [
+  pack(tr('流星来信'), 3, [
     ['cloud', 31, 33, 16],
     ['moon', 70, 34, 16],
     ['star', 58, 24, 10],
@@ -148,7 +163,7 @@ export const rooms = [
     ['lantern', 64, 71, 15],
     ['cat', 34, 78, 15],
   ]),
-  pack('糖霜工坊', 4, [
+  pack(tr('糖霜工坊'), 4, [
     ['clock', 42, 24, 14],
     ['cane', 53, 27, 10, 15],
     ['wreath', 61, 19, 9],
@@ -161,7 +176,7 @@ export const rooms = [
     ['ginger', 71, 71, 18],
     ['bear', 19, 78, 16],
   ]),
-  pack('冬日暖房', 5, [
+  pack(tr('冬日暖房'), 5, [
     ['hanging', 23, 19, 19],
     ['hanging', 76, 15, 15],
     ['bell', 52, 19, 11],

@@ -224,4 +224,17 @@
 }
 #room .walk-interact[aria-expanded='true'] ~ .walk-hint {
   opacity: 0;
+  transition: none;
+}
+/* 窄屏下镜头按钮会随语种变长，打开故事书时也要留出切换视角的空间。 */
+@media (max-width: 390px) {
+  #room:not(:lang(zh)) :is(.walk-dress, .walk-view) {
+    max-width: calc(50% - 20px);
+    padding-inline: 8px;
+  }
+}
+@media (min-width: 621px) and (max-width: 720px) {
+  #room:not(:lang(zh)) .walk-story {
+    width: calc(100% - 352px);
+  }
 }

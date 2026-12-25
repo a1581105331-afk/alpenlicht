@@ -691,6 +691,71 @@
   outline-offset: 2px;
   border-radius: 50%;
 }
+/* 长单词按元素所在区域换行，避免屏幕较宽但侧栏很窄时按钮名称相互覆盖。 */
+#room:not(:lang(zh)) :is(.r-back, .r-primary, .r-toolhead button, .r-note button) {
+  flex-shrink: 0;
+}
+#room:not(:lang(zh))
+  :is(.r-head h2, .r-actions button, .picks button, .shelf button, .cats button, .closet-hats button) {
+  hyphens: auto;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  min-width: 0;
+}
+#room:not(:lang(zh)) .shelf {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+#room:not(:lang(zh)) .shelf button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  font-size: 12px;
+}
+#room:not(:lang(zh)) .uploads button {
+  white-space: normal;
+  padding-inline: 4px;
+}
+#room:not(:lang(zh)) .r-actions {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+#room:not(:lang(zh)) .r-toolhead {
+  flex-wrap: wrap;
+}
+#room:not(:lang(zh)) .assist {
+  flex: 1 1 90px;
+}
+#room:not(:lang(zh)) .r-note button {
+  padding-inline: 2px;
+}
+@container (max-width: 360px) {
+  #room:not(:lang(zh)) :is(.r-actions button, .cats button) {
+    font-size: 12px;
+  }
+  #room:not(:lang(zh)) .cats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  #room:not(:lang(zh)) .r-layers {
+    max-width: 102px;
+  }
+}
+/* 手机标题单独占一行，给返回、保存和音乐保留足够的触控宽度。 */
+@media (max-width: 540px) {
+  #room:not(:lang(zh)) .r-head {
+    flex-wrap: wrap;
+    padding-block: 6px;
+    row-gap: 2px;
+  }
+  #room:not(:lang(zh)) .r-head h2 {
+    order: -1;
+    flex-basis: 100%;
+    letter-spacing: 0.015em;
+  }
+  #room:not(:lang(zh)) .r-head .r-primary {
+    padding-inline: 9px;
+  }
+  #room:not(:lang(zh)) .r-cancel {
+    top: 73px;
+  }
+}
 @media (pointer: coarse) {
   #room .pigments button {
     width: 42px;

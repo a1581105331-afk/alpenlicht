@@ -356,3 +356,21 @@
 .snowGuide.underToolbar {
   visibility: hidden;
 }
+
+html:not(:lang(zh)) :is(#snowAim, #snowStatus) {
+  white-space: normal;
+  text-align: center;
+  width: max-content;
+  max-width: 90vw;
+  border-radius: 18px;
+}
+@media (max-width: 400px) {
+  html:not(:lang(zh)) #snowPlay button {
+    font-size: 11px;
+    gap: 3px;
+    padding-inline: 6px;
+  }
+  html:not(:lang(zh)) #snowPlay svg {
+    width: 16px;
+  }
+}

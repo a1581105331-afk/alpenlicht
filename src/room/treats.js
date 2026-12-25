@@ -1,16 +1,17 @@
 /** @file 姜饼、拐杖糖和热可可的礼物插画及烘焙台交互。 */
+import { tr } from './treats-copy.js'
 
 import './treats.css'
 
 const icing = [
-  ['莓果红', '#cf3439', '#8d1b2b', '#ff7661'],
-  ['松针绿', '#207959', '#114539', '#58b580'],
-  ['蓝莓蓝', '#4168b0', '#213d76', '#88b7eb'],
-  ['蜂蜜金', '#dc8829', '#924518', '#ffc759'],
-  ['葡萄紫', '#9562b4', '#613977', '#ce94df'],
+  [tr('莓果红'), '#cf3439', '#8d1b2b', '#ff7661'],
+  [tr('松针绿'), '#207959', '#114539', '#58b580'],
+  [tr('蓝莓蓝'), '#4168b0', '#213d76', '#88b7eb'],
+  [tr('蜂蜜金'), '#dc8829', '#924518', '#ffc759'],
+  [tr('葡萄紫'), '#9562b4', '#613977', '#ce94df'],
 ]
-const patterns = ['星星', '爱心', '雪花', '小花']
-const types = ['姜饼人', '拐杖糖', '热可可']
+const patterns = [tr('星星'), tr('爱心'), tr('雪花'), tr('小花')]
+const types = [tr('姜饼人'), tr('拐杖糖'), tr('热可可')]
 const validMark = (v) => typeof v === 'string' && /^[A-Za-z0-9\p{Unified_Ideograph}]?$/u.test(v)
 const each = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join('')
 const dot = (x, y, r, c) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`
@@ -150,28 +151,28 @@ export function openBakery({ root, api, onTreats }) {
   const panel = document.createElement('section')
   panel.className = 'bake-panel'
   panel.innerHTML = `<div class="r-head">
-   <button type="button" class="r-back bake-back">‹ 回小屋</button>
-   <h2 id="bake-title">圣诞烘焙台</h2><span class="bake-qty">礼袋</span></div>
+   <button type="button" class="r-back bake-back">‹ ${tr('回小屋')}</button>
+   <h2 id="bake-title">${tr('圣诞烘焙台')}</h2><span class="bake-qty">${tr('礼袋')}</span></div>
   <div class="bake-main">
    <div class="bake-table">
     <div class="bake-plate"><div class="bake-item"></div></div>
    </div>
    <div class="bake-recipe">
-    <div class="bake-types" role="group" aria-label="选择点心">
+    <div class="bake-types" role="group" aria-label="${tr('选择点心')}">
      ${each(2, (i) => `<button type="button" data-bake="gift" data-i="${i}"><span aria-hidden="true">${treatArt({ gift: i })}</span>${types[i]}</button>`)}
     </div>
-    <div class="bake-label">糖霜颜色<span class="bake-color"></span></div>
-    <div class="bake-colors" role="group" aria-label="糖霜颜色">
+    <div class="bake-label">${tr('糖霜颜色')}<span class="bake-color"></span></div>
+    <div class="bake-colors" role="group" aria-label="${tr('糖霜颜色')}">
      ${icing.map(([name, c], i) => `<button type="button" data-bake="color" data-i="${i}" aria-label="${name}"><span style="background:${c}"></span></button>`).join('')}
     </div>
-    <div class="bake-label">糖霜花纹</div>
-    <div class="bake-patterns" role="group" aria-label="糖霜花纹">
+    <div class="bake-label">${tr('糖霜花纹')}</div>
+    <div class="bake-patterns" role="group" aria-label="${tr('糖霜花纹')}">
      ${patterns.map((name, i) => `<button type="button" data-bake="pattern" data-i="${i}"><svg viewBox="0 0 24 24" aria-hidden="true">${motif(i, 12, 12, 10, 'currentColor')}</svg>${name}</button>`).join('')}
     </div>
-    <label class="bake-mark">印上一个字<input autocomplete="off" maxlength="2" placeholder="汉字、字母或数字，可留空"></label>
-    <button class="bake-pack" type="button" disabled>做好并放入礼袋</button>
+    <label class="bake-mark">${tr('印上一个字')}<input autocomplete="off" maxlength="2" placeholder="${tr('汉字、字母或数字，可留空')}"></label>
+    <button class="bake-pack" type="button" disabled>${tr('做好并放入礼袋')}</button>
     <div class="bake-info" role="status"></div>
-    <button type="button" class="bake-retry" hidden>刷新礼袋</button>
+    <button type="button" class="bake-retry" hidden>${tr('刷新礼袋')}</button>
    </div>
   </div>`
   for (const item of old) item.hidden = true
@@ -205,10 +206,10 @@ export function openBakery({ root, api, onTreats }) {
     const full = count >= 12
     mark.setAttribute('aria-invalid', String(!valid))
     pack.disabled = saving || loading || !valid || full || count === null
-    pack.textContent = saving ? '正在装袋…' : full ? '礼袋已满' : '做好并放入礼袋'
+    pack.textContent = saving ? tr('正在装袋…') : full ? tr('礼袋已满') : tr('做好并放入礼袋')
     back.disabled = saving
     mark.readOnly = saving
-    qty.textContent = '礼袋 ' + (count ?? '…') + ' / 12'
+    qty.textContent = tr('礼袋') + ' ' + (count ?? '…') + ' / 12'
     for (const button of panel.querySelectorAll('[data-bake]')) {
       const selected = draft[button.dataset.bake] === Number(button.dataset.i)
       button.setAttribute('aria-pressed', String(selected))
@@ -217,21 +218,21 @@ export function openBakery({ root, api, onTreats }) {
     el('.bake-color').textContent = icing[draft.color][0]
     item.innerHTML = treatArt(draft)
     status.textContent = !valid
-      ? '只印一个汉字、英文字母或数字。'
+      ? tr('只印一个汉字、英文字母或数字。')
       : message ||
-        (full ? '先回小镇送出一份礼物，就能继续做点心。' : '做好后，在小镇的礼袋里选一份送给朋友。')
+        (full ? tr('先回小镇送出一份礼物，就能继续做点心。') : tr('做好后，在小镇的礼袋里选一份送给朋友。'))
   }
   async function transfer(baking) {
     if (loading || saving || (baking && pack.disabled)) return
     if (baking) saving = true
     else loading = true
     retry.hidden = true
-    update(baking ? '正在把点心放进礼袋…' : '正在查看礼袋…')
+    update(baking ? tr('正在把点心放进礼袋…') : tr('正在查看礼袋…'))
     let response, error
     try {
       response = await api('/api/treats', baking ? 'POST' : 'GET', baking ? { ...draft } : undefined)
     } catch (e) {
-      error = e.message || '无法读取礼袋，请稍后再试。'
+      error = e.message || tr('无法读取礼袋，请稍后再试。')
     }
     saving = loading = false
     // 接口返回前玩家可能已离开小屋，旧请求不能修改新界面。
@@ -239,11 +240,15 @@ export function openBakery({ root, api, onTreats }) {
     if (error || !Array.isArray(response?.treats)) {
       count = null
       retry.hidden = false
-      update(error || '暂时无法读取礼袋。')
+      update(error || tr('暂时无法读取礼袋。'))
       return
     }
     count = response.treats.length
-    update(baking ? types[draft.gift] + '已放进礼袋。' + (count >= 12 ? '礼袋满了，去送一份吧。' : '') : '')
+    update(
+      baking
+        ? tr('{0}已放进礼袋。', types[draft.gift]) + (count >= 12 ? tr('礼袋满了，去送一份吧。') : '')
+        : ''
+    )
     if (baking) {
       item.classList.remove('bake-done')
       void item.offsetWidth

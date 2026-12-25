@@ -1,4 +1,5 @@
 /** @file 松岭镇露天冰场。物理坐标 z 沿冰道增长，渲染坐标取反，保留投壶人视角的左右方向。 */
+import { tr } from './curl-copy.js'
 import * as T from 'three'
 import { rink } from './curl-game.js'
 import { winterKit } from './winter-kit.js'
@@ -55,7 +56,7 @@ function iceSheet(kit, scene, rand) {
     c.textAlign = 'center'
     c.fillText('T A N N E N H Ö H E', 0, depth(17.32))
     c.font = 'bold 19px system-ui'
-    for (const side of sides) c.fillText('前 掷 线', side * w * 0.35, depth(hog) - 13)
+    for (const side of sides) c.fillText(tr('前 掷 线'), side * w * 0.35, depth(hog) - 13, w * 0.27)
     // 冰刀划痕和颗粒只在开局绘制一次，不逐帧上传贴图。
     for (let i = 0; i < 55000; i++) {
       const u = rand()

@@ -1,4 +1,5 @@
 /** @file 走进 3D 小屋的界面。按需加载 3D 模块，无法使用时留在平面小屋。 */
+import { tr } from './room-copy.js'
 
 /** 衣架图标，两处衣柜入口共用。 */
 export const HANGER =
@@ -38,22 +39,22 @@ export function openStroll({ root, title, owned, pieces, theme, building, id, no
   // 让整块界面能够接收焦点，点画面或摇杆后方向键仍由它处理。
   panel.tabIndex = -1
   panel.innerHTML = `<div class="r-head">
-   <button type="button" class="r-back" data-do="back">‹ 返回小镇</button>
+   <button type="button" class="r-back" data-do="back">‹ ${tr('返回小镇')}</button>
    <h2 id="walk-heading">${title}</h2>
-   <button type="button" class="r-primary" data-do="walk">${owned ? '布置小屋' : '看留言'}</button>
+   <button type="button" class="r-primary" data-do="walk">${owned ? tr('布置小屋') : tr('看留言')}</button>
   </div>
   <div class="walk-space">
-   <canvas aria-label="可以走动的 3D 小屋"></canvas>
-   <button type="button" class="walk-view" aria-keyshortcuts="V" aria-pressed="false" aria-label="第三人称视角" title="切换第一人称和第三人称（V）">
-    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="7.5" r="3.5"/><path d="M5 20q0-7 7-7t7 7"/></svg><span>第三人称</span>
+   <canvas aria-label="${tr('可以走动的 3D 小屋')}"></canvas>
+   <button type="button" class="walk-view" aria-keyshortcuts="V" aria-pressed="false" aria-label="${tr('第三人称视角')}" title="${tr('切换第一人称和第三人称（V）')}">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="7.5" r="3.5"/><path d="M5 20q0-7 7-7t7 7"/></svg><span>${tr('第三人称')}</span>
    </button>
-   ${owned ? `<button type="button" class="walk-dress" data-do="dress" title="换外套、围巾和帽子">${HANGER}<span>衣柜</span></button>` : ''}
+   ${owned ? `<button type="button" class="walk-dress" data-do="dress" title="${tr('换外套、围巾和帽子')}">${HANGER}<span>${tr('衣柜')}</span></button>` : ''}
    <div class="walk-stick" aria-hidden="true"><span></span></div>
-   <button type="button" class="walk-interact" aria-keyshortcuts="E" aria-expanded="false" aria-controls="walk-items" hidden>家具互动</button>
-   <div class="walk-objects" id="walk-items" role="group" aria-label="家具互动" hidden></div>
-   <div class="walk-story" hidden><strong>雪夜的红手套</strong><p aria-live="polite"></p><button type="button">下一页</button></div>
-   <p class="walk-hint">拖动环顾，点地面走动，点家具互动</p>
-   <div class="walk-cover" role="status">正在推开小屋的门…</div>
+   <button type="button" class="walk-interact" aria-keyshortcuts="E" aria-expanded="false" aria-controls="walk-items" hidden>${tr('家具互动')}</button>
+   <div class="walk-objects" id="walk-items" role="group" aria-label="${tr('家具互动')}" hidden></div>
+   <div class="walk-story" hidden><strong>${tr('雪夜的红手套')}</strong><p aria-live="polite"></p><button type="button">${tr('下一页')}</button></div>
+   <p class="walk-hint">${tr('拖动环顾，点地面走动，点家具互动')}</p>
+   <div class="walk-cover" role="status">${tr('正在推开小屋的门…')}</div>
   </div>`
   for (const node of old) node.hidden = true
   root.prepend(panel)
@@ -84,7 +85,7 @@ export function openStroll({ root, title, owned, pieces, theme, building, id, no
     try {
       module = await import('./room3d.js')
     } catch {
-      giveUp('3D 小屋没能加载，先看平面小屋吧。')
+      giveUp(tr('3D 小屋没能加载，先看平面小屋吧。'))
       return
     }
     if (!open) return
@@ -104,7 +105,7 @@ export function openStroll({ root, title, owned, pieces, theme, building, id, no
       failed = false
       panel.querySelector('.walk-cover').hidden = true
     } catch {
-      giveUp('这台设备暂时打不开 3D 画面，已换成平面小屋。')
+      giveUp(tr('这台设备暂时打不开 3D 画面，已换成平面小屋。'))
     }
   }
   start()

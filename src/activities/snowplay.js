@@ -1,5 +1,7 @@
 /** @file 街头玩雪的输入、准星预览、堆雪进度和命中反馈。 */
 
+import { t as tr } from '../i18n.js'
+
 import * as T from 'three'
 import { snowFriends } from './snow-friends.js'
 import { flightLimit, flightHeight, intercept, clearLength } from '../shared/snow-flight.js'
@@ -8,7 +10,12 @@ import { nickname } from '../world/visitors.js'
 const $ = (id) => document.getElementById(id)
 const names = { KeyF: 'pack', KeyB: 'build' }
 const size = (m) => (m.big ? 1.6 : 1) * [0, 0.612, 0.823, 1][m.hp]
-const stageName = ['', '滚底座', '堆身体', '装头和帽子']
+const stageName = [
+  '',
+  tr('滚底座', 'Roll the base', 'Basis rollen', 'Rouler la base', 'Crea la base'),
+  tr('堆身体', 'Add the body', 'Körper bauen', 'Ajouter le corps', 'Aggiungi il corpo'),
+  tr('装头和帽子', 'Add head and hat', 'Kopf und Hut', 'Tête et chapeau', 'Testa e cappello'),
+]
 const angle = (y) => Math.atan2(Math.sin(y), Math.cos(y))
 
 /**
@@ -139,14 +146,44 @@ export function snowPlay({
         faceSnow(m)
         feedback(
           m.stage < 3
-            ? (m.big ? '合作成功！ ' : '') + m.stage + ' / 3 · 再按 B 或点雪人' + stageName[m.stage + 1]
+            ? (m.big ? tr('合作成功！ ', 'Teamwork! ', 'Teamarbeit! ', 'En équipe ! ', 'Insieme! ') : '') +
+                tr(
+                  '{0} / 3 · 再按 B 或点雪人{1}',
+                  '{0} / 3 · Press B or tap · {1}',
+                  '{0} / 3 · B oder antippen · {1}',
+                  '{0} / 3 · B ou toucher · {1}',
+                  '{0} / 3 · B o tocca · {1}',
+                  m.stage,
+                  stageName[m.stage + 1]
+                )
             : m.big
-              ? '合作完成 · 大雪人堆好啦！'
-              : '雪人堆好啦 · 打中 3 次会散开',
+              ? tr(
+                  '合作完成 · 大雪人堆好啦！',
+                  'You built a giant together!',
+                  'Gemeinsam einen Riesen gebaut!',
+                  'Vous avez créé un géant ensemble !',
+                  'Un gigante fatto insieme!'
+                )
+              : tr(
+                  '雪人堆好啦 · 打中 3 次会散开',
+                  'Snowman ready · 3 hits break it',
+                  'Fertig · 3 Treffer zerlegen ihn',
+                  'Terminé · 3 coups le détruisent',
+                  'Pupazzo pronto · 3 colpi lo disfano'
+                ),
           2200
         )
       } else if (m.big && m.stage === 3 && Math.hypot(pose().x - m.x, pose().z - m.z) < 6) {
-        feedback('合作完成 · 大雪人堆好啦！', 2100)
+        feedback(
+          tr(
+            '合作完成 · 大雪人堆好啦！',
+            'You built a giant together!',
+            'Gemeinsam einen Riesen gebaut!',
+            'Vous avez créé un géant ensemble !',
+            'Un gigante fatto insieme!'
+          ),
+          2100
+        )
       }
     } else if (e.kind === 'throw') {
       flights.set(e.id, { ...e, at: performance.now() })
@@ -156,16 +193,65 @@ export function snowPlay({
       scatter(e.x, e.z, y + (e.man || e.player ? 0.9 : 0.15), e.hp === 0 ? 41 : 14)
       if (e.player) {
         slow.set(e.player, performance.now() + e.slow)
-        if (e.player === id) feedback('被 ' + nickname(e.from) + ' 击中', 1300)
-        if (e.from === id) feedback('击中 ' + nickname(e.player) + ' · 减速！')
+        if (e.player === id)
+          feedback(
+            tr(
+              '被 {0} 击中',
+              'Hit by {0}',
+              '{0} hat dich getroffen',
+              '{0} t’a touché',
+              '{0} ti ha colpito',
+              nickname(e.from)
+            ),
+            1300
+          )
+        if (e.from === id)
+          feedback(
+            tr(
+              '击中 {0} · 减速！',
+              'Hit {0} · Slowed!',
+              '{0} getroffen · Gebremst!',
+              '{0} touché · Au ralenti !',
+              '{0} colpito · Rallentato!',
+              nickname(e.player)
+            )
+          )
       } else if (e.man) {
         const m = men.get(e.man)
         if (!e.hp) {
           men.delete(e.man)
           if (work?.man === e.man) cancel()
         } else if (m) m.hp = e.hp
-        if (e.from === id) feedback(e.hp ? '击中！雪人还剩 ' + e.hp + ' 格' : '雪人散成了一团雪！')
-      } else if (e.from === id) feedback('没打中 · 朝向目标再试试', 920)
+        if (e.from === id)
+          feedback(
+            e.hp
+              ? tr(
+                  '击中！雪人还剩 {0} 格',
+                  'Hit! Snowman · {0} HP',
+                  'Treffer! Schneemann · {0} LP',
+                  'Touché ! Bonhomme · {0} PV',
+                  'Colpito! Pupazzo · {0} PV',
+                  e.hp
+                )
+              : tr(
+                  '雪人散成了一团雪！',
+                  'The snowman crumbled!',
+                  'Der Schneemann zerfällt!',
+                  'Le bonhomme s’effondre !',
+                  'Il pupazzo si è sgretolato!'
+                )
+          )
+      } else if (e.from === id)
+        feedback(
+          tr(
+            '没打中 · 朝向目标再试试',
+            'Missed · Face the target',
+            'Daneben · Ziel anvisieren',
+            'Raté · Vise la cible',
+            'Mancato · Guarda il bersaglio'
+          ),
+          920
+        )
     }
   }
   function aim(from, unfinished = false) {
@@ -242,16 +328,43 @@ export function snowPlay({
     }
     const title = hit
       ? hit.hp
-        ? (hit.big ? '大雪人' : '雪人') + ' ' + '●'.repeat(hit.hp)
+        ? (hit.big
+            ? tr('大雪人', 'Giant', 'Riese', 'Géant', 'Gigante')
+            : tr('雪人', 'Snowman', 'Schneemann', 'Bonhomme', 'Pupazzo')) +
+          ' ' +
+          '●'.repeat(hit.hp)
         : nickname(hit.id)
       : wall < range
-        ? '前方有遮挡'
+        ? tr('前方有遮挡', 'Blocked', 'Versperrt', 'Obstacle', 'Ostacolo')
         : end < 18
-          ? '落雪处'
-          : '最远射程'
-    const text = shoulder && mark.hidden ? '落点在视野外' : title + '  ·  ' + end.toFixed(1) + ' 米'
+          ? tr('落雪处', 'Landing spot', 'Landepunkt', 'Point de chute', 'Impatto')
+          : tr('最远射程', 'Max range', 'Reichweite', 'Portée max.', 'Gittata max')
+    const text =
+      shoulder && mark.hidden
+        ? tr(
+            '落点在视野外',
+            'Landing spot off screen',
+            'Landepunkt außer Sicht',
+            'Point de chute hors champ',
+            'Impatto fuori campo'
+          )
+        : title + '  ·  ' + end.toFixed(1) + tr(' 米', ' m', ' m', ' m', ' m')
     if ($('snowRange').textContent !== text) $('snowRange').textContent = text
-    const tip = keys ? '鼠标或方向键瞄准　松开投出　Esc 取消' : '拖动瞄准　松开投出'
+    const tip = keys
+      ? tr(
+          '鼠标或方向键瞄准　松开投出　Esc 取消',
+          'Mouse or arrows to aim · Release to throw · Esc to cancel',
+          'Maus oder Pfeile zielen · Loslassen wirft · Esc bricht ab',
+          'Vise avec la souris ou les flèches · Relâche pour lancer · Échap annule',
+          'Mira con mouse o frecce · Rilascia per lanciare · Esc annulla'
+        )
+      : tr(
+          '拖动瞄准　松开投出',
+          'Drag to aim · Release to throw',
+          'Ziehen zum Zielen · Loslassen wirft',
+          'Glisse pour viser · Relâche pour lancer',
+          'Trascina per mirare · Rilascia per lanciare'
+        )
     if ($('snowHint').textContent !== tip) $('snowHint').textContent = tip
     sight.classList.toggle('locked', !!hit && !mark.hidden)
   }
@@ -281,13 +394,27 @@ export function snowPlay({
       p = pose()
     if (Math.hypot(p.x - job.px, p.z - job.pz) > 0.96) {
       cancel()
-      feedback('停下脚步再堆吧')
+      feedback(
+        tr(
+          '停下脚步再堆吧',
+          'Stop walking to build',
+          'Zum Bauen stehen bleiben',
+          'Arrête-toi pour construire',
+          'Fermati per costruire'
+        )
+      )
       return
     }
     const { stage, x, z, scale } = job
     const left = Math.max(0, job.end - now),
       progress = 1 - Math.min(1, left / 2000)
-    const text = stage + ' / 3　' + stageName[stage] + '　' + (left / 1000).toFixed(1) + ' 秒'
+    const text =
+      stage +
+      ' / 3　' +
+      stageName[stage] +
+      '　' +
+      (left / 1000).toFixed(1) +
+      tr(' 秒', ' s', ' s', ' s', ' s')
     if ($('snowStep').textContent !== text) $('snowStep').textContent = text
     $('snowProgress').style.transform = 'scaleX(' + progress + ')'
     workHud.hidden = false
@@ -314,17 +441,36 @@ export function snowPlay({
       before = id
     if (p.action === 'ski' || p.action === 'away' || ended || busy) return
     if (!id) {
-      notify('正在连接小镇，连上后就可以玩雪了。')
+      notify(
+        tr(
+          '正在连接小镇，连上后就可以玩雪了。',
+          'Connecting… Snow play starts once you’re online.',
+          'Verbindung läuft… Gleich kannst du im Schnee spielen.',
+          'Connexion en cours… Tu pourras bientôt jouer dans la neige.',
+          'Connessione in corso… Presto potrai giocare nella neve.'
+        )
+      )
       return
     }
     if (work || (kind !== 'build' && t < ready)) return
     if (kind === 'pack' && balls >= 6) {
-      feedback('已装满 6 个雪球')
+      feedback(
+        tr(
+          '已装满 6 个雪球',
+          'Full · 6 snowballs',
+          'Voll · 6 Schneebälle',
+          'Plein · 6 boules de neige',
+          'Pieno · 6 palle di neve'
+        )
+      )
       return
     }
     if (kind === 'throw' && !balls) {
       kind = 'pack'
-      feedback('正在团雪球…', 430)
+      feedback(
+        tr('正在团雪球…', 'Packing snow…', 'Schneeball formen…', 'Boule en cours…', 'Preparo una palla…'),
+        430
+      )
     }
     const data = { kind }
     let job
@@ -363,7 +509,17 @@ export function snowPlay({
         if (job === work) job.end = nowMs() + Math.max(2000, result.wait || 0)
       } else {
         ready = t + (kind === 'pack' ? 425 : 414)
-        if (kind === 'pack') feedback('团好了 · 现在有 ' + balls + ' 个雪球')
+        if (kind === 'pack')
+          feedback(
+            tr(
+              '团好了 · 现在有 {0} 个雪球',
+              'Snowballs · {0} / 6',
+              'Schneebälle · {0} / 6',
+              'Boules de neige · {0} / 6',
+              'Palle di neve · {0} / 6',
+              balls
+            )
+          )
         const node = kind === 'pack' ? $('packSnow') : $('pitchSnow')
         if (!reduce)
           node.animate?.(
@@ -394,7 +550,16 @@ export function snowPlay({
       if (!nav.clear([p.x, p.z], [o.x, o.z])) continue
       if (o.stage < 3) {
         if (d <= 4.8) act('build', o)
-        else feedback('走近一点就能一起堆雪人')
+        else
+          feedback(
+            tr(
+              '走近一点就能一起堆雪人',
+              'Move closer to build together',
+              'Komm näher zum Mitbauen',
+              'Approche pour aider',
+              'Avvicinati per aiutare'
+            )
+          )
       } else act('throw', { yaw: Math.atan2(p.x - o.x, p.z - o.z) })
       return true
     }
@@ -425,7 +590,14 @@ export function snowPlay({
     frost.hidden = !outside || left <= 0
     bar.hidden = !outside
     const text = outside
-      ? [now < until ? message : '', left > 0 ? '移动减速 ' + (left / 1000).toFixed(1) + ' 秒' : '']
+      ? [
+          now < until ? message : '',
+          left > 0
+            ? tr('移动减速 ', 'Slowed · ', 'Verlangsamt · ', 'Au ralenti · ', 'Rallentamento · ') +
+              (left / 1000).toFixed(1) +
+              tr(' 秒', ' s', ' s', ' s', ' s')
+            : '',
+        ]
           .filter(Boolean)
           .join(' · ')
       : ''
@@ -436,7 +608,11 @@ export function snowPlay({
     status.hidden = !text
     const candidate = outside && !control && !work ? aim(pose(), true) : null
     target = outside && !control && !work ? candidate || aim(pose()) : null
-    const prompt = work ? '堆雪中' : candidate ? '接着堆' : '堆雪人'
+    const prompt = work
+      ? tr('堆雪中', 'Building', 'Im Bau', 'En cours', 'In corso')
+      : candidate
+        ? tr('接着堆', 'Continue', 'Weiter', 'Suite', 'Continua')
+        : tr('堆雪人', 'Build', 'Bauen', 'Bonhomme', 'Pupazzo')
     if ($('buildName').textContent !== prompt) $('buildName').textContent = prompt
     label.hidden = true
     if (target) {
@@ -453,9 +629,20 @@ export function snowPlay({
         label.style.left = 50 + point.x * 50 + '%'
         label.style.top = 50 - point.y * 50 + '%'
         const s = candidate
-          ? (o.big ? '大雪人' : '一起堆') + ' ' + o.stage + '/3 · ' + stageName[o.stage + 1]
+          ? (o.big
+              ? tr('大雪人', 'Giant', 'Riese', 'Géant', 'Gigante')
+              : tr('一起堆', 'Join in', 'Mitbauen', 'Aider', 'Aiuta')) +
+            ' ' +
+            o.stage +
+            '/3 · ' +
+            stageName[o.stage + 1]
           : o.hp
-            ? (o.big ? '大雪人　' : '雪人　') + '●'.repeat(o.hp) + '○'.repeat(3 - o.hp)
+            ? (o.big
+                ? tr('大雪人', 'Giant', 'Riese', 'Géant', 'Gigante')
+                : tr('雪人', 'Snowman', 'Schneemann', 'Bonhomme', 'Pupazzo')) +
+              '　' +
+              '●'.repeat(o.hp) +
+              '○'.repeat(3 - o.hp)
             : '◎  ' + nickname(o.id)
         if (label.textContent !== s) label.textContent = s
       }

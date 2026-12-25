@@ -1,4 +1,5 @@
 /** @file 小屋编辑、访客留言、图片处理及样板间预览。 */
+import { tr } from './room-copy.js'
 
 import { drawWall } from './lumi-wall.js'
 import { makeOrnaments, palettes } from './lumi-objects.js'
@@ -57,14 +58,14 @@ function swatches(p) {
     })
     .join('')
   return (
-    '<div class="pigments" role="group" aria-label="摆件配色">' +
+    `<div class="pigments" role="group" aria-label="${tr('摆件配色')}">` +
     buttons +
     '<span>' +
     palettes[chosen].name +
     '</span></div>'
   )
 }
-const special = { photo: '照片相框', sticker: '图片贴纸', card: '手写贺卡' }
+const special = { photo: tr('照片相框'), sticker: tr('图片贴纸'), card: tr('手写贺卡') }
 const label = (id) => catalog.get(id)?.name || special[id]
 const valid = (i, n) => Number.isInteger(i) && i >= 0 && i < n
 
@@ -101,8 +102,11 @@ function picture(p, empty) {
 function pieceArt(p) {
   if (p.id === 'photo') return picture(p)
   if (p.id === 'card') {
-    const a = Array.from(p.text || '圣诞快乐'),
-      lines = Array.from({ length: Math.ceil(a.length / 9) }, (_, i) => a.slice(i * 9, i * 9 + 9).join(''))
+    const a = Array.from(p.text || tr('圣诞快乐')),
+      lines =
+        !p.text && a.includes(' ')
+          ? a.join('').split(' ')
+          : Array.from({ length: Math.ceil(a.length / 9) }, (_, i) => a.slice(i * 9, i * 9 + 9).join(''))
     return `<svg viewBox="0 0 162 100" aria-hidden="true">${rect(2, 7, 158, 92, '#fff3d4', 5)}<rect x="6" y="11" width="150" height="84" rx="4" fill="none" stroke="#b34232" stroke-dasharray="5 4" stroke-width="2"/>${rect(62, 1, 38, 13, '#d7bc7f', 2)}${dot(81, 8, 5, '#ad302d')}<text text-anchor="middle" font-family="PingFang SC, sans-serif" fill="#692e24" font-weight="600" font-size="${lines.length === 1 && a.length <= 6 ? 20 : 14}">${lines.map((s, i) => `<tspan x="81" y="${58 + 17 * (i - (lines.length - 1) / 2)}">${q(s)}</tspan>`).join('')}</text></svg>`
   }
   if (p.id === 'sticker')
@@ -162,7 +166,7 @@ async function webp(file) {
     !['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif'].includes(file.type) ||
     file.size > 12 * 1024 * 1024
   ) {
-    throw new Error('请选择 12 MB 以内的 JPG、PNG、WebP、GIF 或 AVIF 图片。')
+    throw new Error(tr('请选择 12 MB 以内的 JPG、PNG、WebP、GIF 或 AVIF 图片。'))
   }
   const url = URL.createObjectURL(file)
   const img = new Image()
@@ -171,11 +175,11 @@ async function webp(file) {
     try {
       await img.decode()
     } catch {
-      throw new Error('无法识别这张图片，请更换图片。')
+      throw new Error(tr('无法识别这张图片，请更换图片。'))
     }
     const canvas = document.createElement('canvas'),
       ctx = canvas.getContext('2d')
-    if (!ctx) throw new Error('无法处理图片，请换用其他浏览器。')
+    if (!ctx) throw new Error(tr('无法处理图片，请换用其他浏览器。'))
     let fallback
     for (const size of [512, 400, 320, 224, 160]) {
       const scale = Math.min(1, size / Math.max(img.naturalWidth, img.naturalHeight))
@@ -195,13 +199,13 @@ async function webp(file) {
             fallback ??= (await import('./encode.js')).encode
             src = await fallback(ctx.getImageData(0, 0, canvas.width, canvas.height), quality)
           } catch {
-            throw new Error('照片压缩失败，请检查网络或换张图片。')
+            throw new Error(tr('照片压缩失败，请检查网络或换张图片。'))
           }
         }
         if (checkedPic(src) && src.length - 23 <= 65536) return src
       }
     }
-    throw new Error('这张图片过大，请换一张。')
+    throw new Error(tr('这张图片过大，请换一张。'))
   } finally {
     URL.revokeObjectURL(url)
   }
@@ -233,25 +237,25 @@ export function openRoom({ container, room, owned, api, close, notify, onTreats,
   root.setAttribute('aria-modal', 'true')
   root.setAttribute('aria-labelledby', 'lumi-heading')
   root.innerHTML = `<div class="r-head">
-   ${btn('‹ 返回小镇', 'back', 'r-back')}
+   ${btn('‹ ' + tr('返回小镇'), 'back', 'r-back')}
    <h2 id="lumi-heading">${q(room.name)}</h2>
-   ${owned ? btn(lit ? '保存布置' : '保存并点亮', 'save', 'r-primary') : '<span class="r-guest">串门中</span>'}
+   ${owned ? btn(lit ? tr('保存布置') : tr('保存并点亮'), 'save', 'r-primary') : `<span class="r-guest">${tr('串门中')}</span>`}
  </div>
- <div class="r-cancel" hidden>放弃还没保存的布置？${btn('继续布置', 'stay') + btn('放弃修改', 'leave', 'r-remove')}</div>
+ <div class="r-cancel" hidden>${tr('放弃还没保存的布置？')}${btn(tr('继续布置'), 'stay') + btn(tr('放弃修改'), 'leave', 'r-remove')}</div>
  <div class="r-main">
    <div class="r-stage">
      <div class="interior"><div class="wall"></div><div class="furnish"></div></div>
      ${owned ? '<div class="tools"></div>' : ''}
    </div>
    <div class="r-aside">
-    ${btn(`<span aria-hidden="true">${icon('M5 21V4.5L14 3v18M14 5h5v16M2.5 21h19M10.5 11.5v2')}</span><span><strong>走进 3D 房间</strong><small>${owned ? '用现在的布置走一走' : '在邻居家里走一走'}</small></span><b aria-hidden="true">›</b>`, 'walk', 'bake-entry walk-entry')}
-    ${owned ? btn(`<span aria-hidden="true">${treatArt({ gift: 0 })}</span><span><strong>圣诞烘焙台</strong><small>${lit ? '做一份点心，送给邻居' : '先保存并点亮小屋，再回来做点心'}</small></span><b aria-hidden="true">›</b>`, 'bakery', 'bake-entry') : ''}
-    ${owned ? btn(`<span aria-hidden="true">${HANGER}</span><span><strong>衣柜</strong><small>换外套、围巾和帽子</small></span><b aria-hidden="true">›</b>`, 'dress', 'bake-entry walk-entry') : ''}
+    ${btn(`<span aria-hidden="true">${icon('M5 21V4.5L14 3v18M14 5h5v16M2.5 21h19M10.5 11.5v2')}</span><span><strong>${tr('走进 3D 房间')}</strong><small>${owned ? tr('用现在的布置走一走') : tr('在邻居家里走一走')}</small></span><b aria-hidden="true">›</b>`, 'walk', 'bake-entry walk-entry')}
+    ${owned ? btn(`<span aria-hidden="true">${treatArt({ gift: 0 })}</span><span><strong>${tr('圣诞烘焙台')}</strong><small>${lit ? tr('做一份点心，送给邻居') : tr('先保存并点亮小屋，再回来做点心')}</small></span><b aria-hidden="true">›</b>`, 'bakery', 'bake-entry') : ''}
+    ${owned ? btn(`<span aria-hidden="true">${HANGER}</span><span><strong>${tr('衣柜')}</strong><small>${tr('换外套、围巾和帽子')}</small></span><b aria-hidden="true">›</b>`, 'dress', 'bake-entry walk-entry') : ''}
     ${owned ? '<div class="tray"></div><input type="file" hidden accept="image/jpeg,image/png,image/webp,image/avif,image/gif">' : ''}
     <div class="r-board">
-      <h3>窗边留言</h3>
+      <h3>${tr('窗边留言')}</h3>
       <div class="r-notes" aria-live="polite"></div>
-      ${owned ? '' : '<label class="note"><input class="reply" maxlength="42" aria-label="给邻居留言" placeholder="给邻居留句话，最多 42 字">' + btn('贴上', 'reply', 'r-primary') + '</label><small>房主和来访的邻居都可以看到留言。</small>'}
+      ${owned ? '' : `<label class="note"><input class="reply" maxlength="42" aria-label="${tr('给邻居留言')}" placeholder="${tr('给邻居留句话，最多 42 字')}">` + btn(tr('贴上'), 'reply', 'r-primary') + `</label><small>${tr('房主和来访的邻居都可以看到留言。')}</small>`}
     </div>
    </div>
  </div>`
@@ -292,7 +296,7 @@ export function openRoom({ container, room, owned, api, close, notify, onTreats,
     if (cards.length)
       el('.r-board').insertAdjacentHTML(
         'beforebegin',
-        '<div class="r-reading" aria-label="屋主的贺卡">' +
+        `<div class="r-reading" aria-label="${tr('屋主的贺卡')}">` +
           cards.map((p) => '<p>' + q(p.text) + '</p>').join('') +
           '</div>'
       )
@@ -371,7 +375,7 @@ export function openRoom({ container, room, owned, api, close, notify, onTreats,
     } catch {
       if (!open) return
       onLeave()
-      tell('衣柜没能打开，请检查网络后再试一次。')
+      tell(tr('衣柜没能打开，请检查网络后再试一次。'))
     }
   }
   function notes(rows = []) {
@@ -383,12 +387,17 @@ export function openRoom({ container, room, owned, api, close, notify, onTreats,
               q(text) +
               '</span>' +
               (owned
-                ? btn('移除', 'del:' + i, 'r-remove', 'aria-label="移除第 ' + (i + 1) + ' 条留言"')
+                ? btn(
+                    tr('移除'),
+                    'del:' + i,
+                    'r-remove',
+                    'aria-label="' + tr('移除第 {0} 条留言', i + 1) + '"'
+                  )
                 : '') +
               '</div>'
           )
           .join('')
-      : '<small>窗台上还没有留言。</small>'
+      : `<small>${tr('窗台上还没有留言。')}</small>`
   }
   async function pending(fn) {
     busy = true
@@ -396,7 +405,7 @@ export function openRoom({ container, room, owned, api, close, notify, onTreats,
     try {
       await fn()
     } catch (e) {
-      tell(e.message || '操作失败，请稍后再试。')
+      tell(e.message || tr('操作失败，请稍后再试。'))
     } finally {
       busy = false
       root.removeAttribute('aria-busy')
@@ -408,7 +417,7 @@ export function openRoom({ container, room, owned, api, close, notify, onTreats,
         const a = pieceArt(p)
         return mode === 'edit'
           ? `<button class="piece" type="button" data-slot="${i}" aria-label="${label(p.id)}" aria-pressed="${i === selected}" style="${pos(p)}">${a}</button>`
-          : `<div class="piece" role="img" aria-label="${q(p.id === 'card' ? p.text || '圣诞快乐' : label(p.id))}" style="cursor:default;${pos(p)}">${a}</div>`
+          : `<div class="piece" role="img" aria-label="${q(p.id === 'card' ? p.text || tr('圣诞快乐') : label(p.id))}" style="cursor:default;${pos(p)}">${a}</div>`
       })
       .join('')
   }
@@ -432,31 +441,31 @@ export function openRoom({ container, room, owned, api, close, notify, onTreats,
       .reverse()
       .join('')
     const controls =
-      btn('缩小', 'shrink') +
-      btn('放大', 'grow') +
-      btn('左旋', 'rotate:-15', '', 'aria-label="左旋 15 度"') +
-      btn('右旋', 'rotate:15', '', 'aria-label="右旋 15 度"') +
-      btn('翻转', 'flip', '', 'aria-pressed="' + !!p?.flip + '"') +
-      btn('复制', 'duplicate') +
-      btn('后移', 'lower', '', selected <= 0 ? 'disabled' : '') +
-      btn('前移', 'raise', '', selected === data.objects.length - 1 ? 'disabled' : '') +
-      btn('置顶', 'front', '', selected === data.objects.length - 1 ? 'disabled' : '') +
-      btn('移除', 'remove')
+      btn(tr('缩小'), 'shrink') +
+      btn(tr('放大'), 'grow') +
+      btn(tr('左旋'), 'rotate:-15', '', `aria-label="${tr('左旋 15 度')}"`) +
+      btn(tr('右旋'), 'rotate:15', '', `aria-label="${tr('右旋 15 度')}"`) +
+      btn(tr('翻转'), 'flip', '', 'aria-pressed="' + !!p?.flip + '"') +
+      btn(tr('复制'), 'duplicate') +
+      btn(tr('后移'), 'lower', '', selected <= 0 ? 'disabled' : '') +
+      btn(tr('前移'), 'raise', '', selected === data.objects.length - 1 ? 'disabled' : '') +
+      btn(tr('置顶'), 'front', '', selected === data.objects.length - 1 ? 'disabled' : '') +
+      btn(tr('移除'), 'remove')
     const card =
       p?.id === 'card'
-        ? `<label class="note">卡片留言<input maxlength="36" class="wish" value="${q(p.text)}" placeholder="写一句祝福，最多 36 字"></label>`
+        ? `<label class="note">${tr('卡片留言')}<input maxlength="36" class="wish" value="${q(p.text)}" placeholder="${tr('写一句祝福，最多 36 字')}"></label>`
         : ''
     el('.tools').innerHTML =
-      '<div class="r-toolhead"><select aria-label="选择图层，最上方是前景" class="r-layers"><option value="-1">图层 · ' +
+      `<div class="r-toolhead"><select aria-label="${tr('选择图层，最上方是前景')}" class="r-layers"><option value="-1">${tr('图层')} · ` +
       data.objects.length +
       '/35</option>' +
       choice +
       '</select>' +
       (p
         ? '<span class="r-angle">' + (p.rot || 0) + '°</span>'
-        : '<span class="assist">选中后拖动或按方向键</span>') +
-      (photo ? btn('换图', 'changePhoto') : '') +
-      btn('撤销', 'undo', '', undo.length ? '' : 'disabled') +
+        : `<span class="assist">${tr('选中后拖动或按方向键')}</span>`) +
+      (photo ? btn(tr('换图'), 'changePhoto') : '') +
+      btn(tr('撤销'), 'undo', '', undo.length ? '' : 'disabled') +
       '</div>' +
       (p ? '<div class="r-actions">' + controls + '</div>' : '') +
       swatches(p) +
@@ -469,9 +478,9 @@ export function openRoom({ container, room, owned, api, close, notify, onTreats,
     if (trayVersion === version) return
     trayVersion = version
     const tabs = [
-      ['items', '小物件'],
-      ['suite', '整屋搭配'],
-      ['walls', '房间主题'],
+      ['items', tr('小物件')],
+      ['suite', tr('整屋搭配')],
+      ['walls', tr('房间主题')],
     ]
     const nav =
       '<div class="r-panels">' +
@@ -496,22 +505,24 @@ export function openRoom({ container, room, owned, api, close, notify, onTreats,
     } else if (pane === 'suite') {
       grid =
         '<small>' +
-        interiors[building] +
-        '推荐「' +
-        rooms[suggested].name +
-        '」。更换搭配会保留照片、贺卡和改过的摆件，可撤销。</small>' +
+        tr(
+          '{0}推荐「{1}」。更换搭配会保留照片、贺卡和改过的摆件，可撤销。',
+          interiors[building],
+          rooms[suggested].name
+        ) +
+        '</small>' +
         '<div class="picks">' +
         rooms
           .map((r, i) =>
-            btn(preview(i, true, building) + (suggested === i ? '推荐 · ' : '') + r.name, 'suite:' + i)
+            btn(preview(i, true, building) + (suggested === i ? tr('推荐 · ') : '') + r.name, 'suite:' + i)
           )
           .join('') +
         '</div>'
     } else {
       grid =
-        '<small>切换' +
-        interiors[building] +
-        '的色调和光景，保留所有摆件。</small><div class="picks">' +
+        '<small>' +
+        tr('切换{0}的色调和光景，保留所有摆件。', interiors[building]) +
+        '</small><div class="picks">' +
         themes
           .map((n, i) =>
             btn(
@@ -528,16 +539,16 @@ export function openRoom({ container, room, owned, api, close, notify, onTreats,
       nav +
       grid +
       '<div class="uploads">' +
-      btn(icon('M3 3h18v18H3zM3 17l7-7 11 11M14 14l3-3 4 4M15 7h1') + '照片入框', 'photo') +
+      btn(icon('M3 3h18v18H3zM3 17l7-7 11 11M14 14l3-3 4 4M15 7h1') + tr('照片入框'), 'photo') +
       btn(
-        icon('M5 3h14q2 0 2 2v9l-7 7H5q-2 0-2-2V5q0-2 2-2M14 21v-7h7M7 9h6M10 6v6') + '图片贴纸',
+        icon('M5 3h14q2 0 2 2v9l-7 7H5q-2 0-2-2V5q0-2 2-2M14 21v-7h7M7 9h6M10 6v6') + tr('图片贴纸'),
         'sticker'
       ) +
-      btn(icon('M3 5h18v14H3ZM3 6l9 7 9-7') + '留言卡', 'add:card') +
+      btn(icon('M3 5h18v14H3ZM3 6l9 7 9-7') + tr('留言卡'), 'add:card') +
       '</div>' +
-      '<small>图片仅在保存时上传（' +
-      photoCount() +
-      '/3）。保存后，邻居能看到装饰、照片和贺卡。</small>'
+      '<small>' +
+      tr('图片仅在保存时上传（{0}/3）。保存后，邻居能看到装饰、照片和贺卡。', photoCount()) +
+      '</small>'
   }
 
   let lastTheme = -1
@@ -556,7 +567,7 @@ export function openRoom({ container, room, owned, api, close, notify, onTreats,
   }
   function appendItem(id, pic) {
     if (data.objects.length >= 35) {
-      tell('小屋里已有 35 件装饰，先收起一件吧。')
+      tell(tr('小屋里已有 35 件装饰，先收起一件吧。'))
       return
     }
     snapshot()
@@ -607,7 +618,7 @@ export function openRoom({ container, room, owned, api, close, notify, onTreats,
         text = slice(input.value.trim(), 42)
       if (!text) {
         input.focus()
-        tell('先写下一句祝福吧。')
+        tell(tr('先写下一句祝福吧。'))
         return
       }
       return pending(async () => {
@@ -621,7 +632,7 @@ export function openRoom({ container, room, owned, api, close, notify, onTreats,
     if (action === 'bakery') {
       if (!lit) {
         el('[data-do=save]').focus({ preventScroll: true })
-        tell('点「保存并点亮」，再回小屋就能做点心。')
+        tell(tr('点「保存并点亮」，再回小屋就能做点心。'))
         return
       }
       openBakery({ root, api, onTreats })
@@ -671,11 +682,11 @@ export function openRoom({ container, room, owned, api, close, notify, onTreats,
             ? data.objects.find((x) => x.id === 'photo' && !x.src)
             : null
       if (!target?.src && photoCount() >= 3) {
-        tell('每间房最多放 3 张图片。点选一张已有的图片就能换图。')
+        tell(tr('每间房最多放 3 张图片。点选一张已有的图片就能换图。'))
         return
       }
       if (!target && data.objects.length >= 35) {
-        tell('小屋里已有 35 件装饰，先收起一件吧。')
+        tell(tr('小屋里已有 35 件装饰，先收起一件吧。'))
         return
       }
       photoTask = { id: target?.id || action, target }
@@ -698,7 +709,7 @@ export function openRoom({ container, room, owned, api, close, notify, onTreats,
       const template = rooms[i],
         next = furnish(template, data.objects)
       if (!next) {
-        tell('保留原有摆件后会超过 35 件。请先移除几件，或单独更换背景。')
+        tell(tr('保留原有摆件后会超过 35 件。请先移除几件，或单独更换背景。'))
         return
       }
       snapshot()
@@ -712,11 +723,11 @@ export function openRoom({ container, room, owned, api, close, notify, onTreats,
       p.custom = true
     } else if (action === 'duplicate' && p) {
       if (data.objects.length >= 35) {
-        tell('小屋里已有 35 件装饰，先收起一件吧。')
+        tell(tr('小屋里已有 35 件装饰，先收起一件吧。'))
         return
       }
       if (p.src && photoCount() >= 3) {
-        tell('每间房最多放 3 张图片，包括复制的图片。')
+        tell(tr('每间房最多放 3 张图片，包括复制的图片。'))
         return
       }
       snapshot()

@@ -1,13 +1,21 @@
 /** @file 场景配乐的静音开关、曲名与音量控制。播放状态由播放器统一维护。 */
+
+import { t as tr } from './i18n.js'
 import './music-controls.css'
 
 const labels = {
-  waiting: '轻触播放',
-  loading: '正在加载',
-  playing: '正在播放',
-  paused: '已暂停',
-  muted: '已静音',
-  error: '加载失败，请重试',
+  waiting: tr('轻触播放', 'Tap to play', 'Zum Start tippen', 'Toucher pour écouter', 'Tocca per ascoltare'),
+  loading: tr('正在加载', 'Loading', 'Lädt', 'Chargement', 'Caricamento'),
+  playing: tr('正在播放', 'Playing', 'Wiedergabe', 'En écoute', 'In riproduzione'),
+  paused: tr('已暂停', 'Paused', 'Pause', 'En pause', 'In pausa'),
+  muted: tr('已静音', 'Muted', 'Stumm', 'Son coupé', 'Audio disattivato'),
+  error: tr(
+    '加载失败，请重试',
+    'Failed · Retry',
+    'Fehler · Neu laden',
+    'Échec · Réessayer',
+    'Errore · Riprova'
+  ),
 }
 
 /**
@@ -23,7 +31,10 @@ export function mountMusicControls({ toggle, setVolume, onInteract }) {
   root.id = 'music'
   root.hidden = true
   root.setAttribute('role', 'group')
-  root.setAttribute('aria-label', '背景音乐')
+  root.setAttribute(
+    'aria-label',
+    tr('背景音乐', 'Background music', 'Hintergrundmusik', 'Musique de fond', 'Musica di sottofondo')
+  )
   root.innerHTML = `
     <button type="button" id="musicToggle">
       <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -34,13 +45,13 @@ export function mountMusicControls({ toggle, setVolume, onInteract }) {
       </svg><span></span>
     </button>
     <button type="button" id="musicSettings" aria-expanded="false" aria-controls="musicPanel"
-      title="曲目与音量" aria-label="曲目与音量">
+      title="${tr('曲目与音量', 'Track and volume', 'Titel und Lautstärke', 'Morceau et volume', 'Brano e volume')}" aria-label="${tr('曲目与音量', 'Track and volume', 'Titel und Lautstärke', 'Morceau et volume', 'Brano e volume')}">
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
     </button>
     <div id="musicPanel" hidden>
       <div class="music-line" role="status"><b id="musicTitle"></b><span id="musicState"></span></div>
-      <label class="music-line" for="musicVolume">音量
-        <input type="range" id="musicVolume" min="0" max="100" step="1" aria-label="背景音乐音量"/>
+      <label class="music-line" for="musicVolume">${tr('音量', 'Volume', 'Lautstärke', 'Volume', 'Volume')}
+        <input type="range" id="musicVolume" min="0" max="100" step="1" aria-label="${tr('背景音乐音量', 'Music volume', 'Musiklautstärke', 'Volume de la musique', 'Volume della musica')}"/>
         <span id="musicLevel" aria-hidden="true"></span>
       </label>
     </div>`
@@ -117,14 +128,24 @@ export function mountMusicControls({ toggle, setVolume, onInteract }) {
   return ({ enabled, volume: value, scene, title, status }) => {
     const off = !enabled || status === 'muted'
     const retry = status === 'error'
-    const action = off ? '开启' : retry ? '重试' : status === 'waiting' ? '播放' : '静音'
+    const action = off
+      ? tr('开启', 'Enable music', 'Musik einschalten', 'Activer la musique', 'Attiva la musica')
+      : retry
+        ? tr('重试', 'Retry', 'Erneut', 'Réessayer', 'Riprova')
+        : status === 'waiting'
+          ? tr('播放', 'Play music', 'Musik spielen', 'Écouter la musique', 'Riproduci musica')
+          : tr('静音', 'Mute music', 'Musik stummschalten', 'Couper la musique', 'Disattiva la musica')
     root.dataset.scene = scene
     root.dataset.status = off ? 'muted' : status
     get('#musicTitle').textContent = title
     get('#musicState').textContent = labels[root.dataset.status]
-    mute.title = action + '背景音乐 · ' + title
+    mute.title = tr('{0}背景音乐 · {1}', '{0} · {1}', '{0} · {1}', '{0} · {1}', '{0} · {1}', action, title)
     mute.setAttribute('aria-label', mute.title)
-    mute.querySelector('span').textContent = off ? '静音' : retry ? '重试' : '音乐'
+    mute.querySelector('span').textContent = off
+      ? tr('静音', 'Muted', 'Stumm', 'Muet', 'Muto')
+      : retry
+        ? tr('重试', 'Retry', 'Erneut', 'Réessayer', 'Riprova')
+        : tr('音乐', 'Music', 'Musik', 'Musique', 'Musica')
     const level = Math.round(value * 100)
     volume.value = level
     volume.setAttribute('aria-valuetext', level + '%')

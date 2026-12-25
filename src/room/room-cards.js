@@ -1,4 +1,5 @@
 /** @file 搭建立体摆设。仅对照片、留言、贴纸和地毯等平面内容使用贴图。 */
+import { tr } from './room-copy.js'
 
 import * as T from 'three'
 import { modelGeometry } from './models/kit.js'
@@ -11,7 +12,7 @@ function decode(src) {
   return new Promise((resolve, reject) => {
     const img = new Image()
     img.onload = () => resolve(img)
-    img.onerror = () => reject(new Error('插画无法读取。'))
+    img.onerror = () => reject(new Error(tr('插画无法读取。')))
     img.src = src
   })
 }

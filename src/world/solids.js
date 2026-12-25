@@ -1,5 +1,7 @@
 /** @file 把街区模型压成占用格，供跟随镜头判断哪里会穿进屋檐、树冠和路灯。 */
 
+import { t as tr } from '../i18n.js'
+
 // 平面范围比 districtBounds 四周各宽约 6 米，镜头退到角色身后时仍在格内。
 const CELL = 0.25,
   LEFT = -62,
@@ -54,7 +56,16 @@ export function sampleSolids(roots, heightAt) {
  * @throws {RangeError} 文件长度与当前网格定义不一致。
  */
 export function solidsFor(layers, heightAt) {
-  if (layers.length !== W * H) throw new RangeError('镜头避障数据尺寸不匹配')
+  if (layers.length !== W * H)
+    throw new RangeError(
+      tr(
+        '镜头避障数据尺寸不匹配',
+        'Camera collision data has the wrong size',
+        'Ungültige Größe der Kameradaten',
+        'Taille incorrecte des données de collision de la caméra',
+        'Dimensioni errate dei dati di collisione della telecamera'
+      )
+    )
   return {
     free(x, y, z) {
       if (z > RAILWAY || y < heightAt(x, z) + 0.3) return false
@@ -86,7 +97,16 @@ export async function loadSolids(url, world, signal) {
   try {
     const inflate = new DecompressionStream('gzip')
     const response = await fetch(url, { signal: request.signal })
-    if (!response.ok) throw new Error('镜头避障数据读取失败')
+    if (!response.ok)
+      throw new Error(
+        tr(
+          '镜头避障数据读取失败',
+          'Could not load camera collision data',
+          'Kameradaten konnten nicht geladen werden',
+          'Impossible de charger les données de collision de la caméra',
+          'Impossibile caricare i dati di collisione della telecamera'
+        )
+      )
     const bytes = await new Response(response.body.pipeThrough(inflate)).arrayBuffer()
     return signal.aborted ? null : solidsFor(new Uint32Array(bytes), world.heightAt)
   } catch {

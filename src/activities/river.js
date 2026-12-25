@@ -1,4 +1,5 @@
 /** @file 霞谷镇的河道挑战。航线预报与画面共用同一批桥洞及移动障碍。 */
+import { tr } from './river-copy.js'
 import { createRiver } from './river-game.js'
 import { riverView } from './river-view.js'
 import { record } from './winter.js'
@@ -6,22 +7,24 @@ import { record } from './winter.js'
 /** 难度页列出每条水路的送灯目标、船体耐久和时限。 */
 export const guide = {
   id: 'river',
-  title: '七桥护灯',
-  place: '霞谷镇',
-  subtitle: 'ABENDTAL',
-  start: '推舟出发',
-  stroll: '只去桥边放河灯',
-  levels: ['轻舟', '风雪', '极夜'],
-  intro: '划船捞起漂灯，带着灯穿过七座桥。青色宽洞可以修船，金色窄洞能拿双倍分。',
+  title: tr('七桥护灯'),
+  place: tr('霞谷镇'),
+  subtitle: tr('ABENDTAL'),
+  start: tr('推舟出发'),
+  stroll: tr('只去桥边放河灯'),
+  levels: [tr('轻舟'), tr('风雪'), tr('极夜')],
+  intro: tr('划船捞起漂灯，带着灯穿过七座桥。青色宽洞可以修船，金色窄洞能拿双倍分。'),
   notes: [
-    '送达 7 盏 · 6 格耐久 · 3 分 35 秒',
-    '送达 11 盏 · 4 格耐久 · 2 分 45 秒',
-    '送达 15 盏 · 3 格耐久 · 2 分 12 秒',
+    tr('送达 7 盏 · 6 格耐久 · 3 分 35 秒'),
+    tr('送达 11 盏 · 4 格耐久 · 2 分 45 秒'),
+    tr('送达 15 盏 · 3 格耐久 · 2 分 12 秒'),
   ],
-  tips: '<b>方向键 / 摇杆</b> 左右转向，上推加速，下拉倒划。<br><b>按住空格 / 冲刺</b> 逃出漩涡，松开恢复体力。<br><b>Q / 护航</b> 烧掉一盏灯，2.5 秒内挡一次撞击。<br>最多载 3 盏。撞击会掉灯，连续交灯有加成。',
+  tips: tr(
+    '<b>方向键 / 摇杆</b> 左右转向，上推加速，下拉倒划。<br><b>按住空格 / 冲刺</b> 逃出漩涡，松开恢复体力。<br><b>Q / 护航</b> 烧掉一盏灯，2.5 秒内挡一次撞击。<br>最多载 3 盏。撞击会掉灯，连续交灯有加成。'
+  ),
   best(level) {
     const n = record('river.' + level)
-    return n ? '本机最佳 · ' + n + ' 分' : ''
+    return n ? tr('本机最佳 · {0} 分', n) : ''
   },
 }
 const timeText = (seconds) => {
@@ -94,21 +97,21 @@ export function createRound({ root, level, seed, keys, reduce, signal, finish })
   const { state: s, course } = game
   const view = riverView({ course, state: s, reduce, level })
   root.innerHTML = `<div class="w-head r-head">
-      <div class="r-score"><b data-ui="score">0 分</b><small data-ui="sent"></small></div>
+      <div class="r-score"><b data-ui="score">${tr('{0} 分', 0)}</b><small data-ui="sent"></small></div>
       <div class="r-boat"><div data-ui="hp"></div><div data-ui="cargo"></div></div>
     </div>
     <div class="r-route">
       <div><span data-ui="bridge"></span><strong data-ui="time"></strong></div>
       <div class="r-line"><i></i>${course.bridges.map((b) => '<em style="left:' + (100 * b.z) / course.length + '%"></em>').join('')}</div>
     </div>
-    <canvas class="r-radar" width="168" height="260" aria-label="前方河道，黄点为灯，红点为礁石，白点为冰"></canvas>
-    <button class="r-ward" data-ui="ward" disabled>护航 Q<small data-ui="cost"></small></button>
+    <canvas class="r-radar" width="168" height="260" aria-label="${tr('前方河道，黄点为灯，红点为礁石，白点为冰')}"></canvas>
+    <button class="r-ward" data-ui="ward" disabled>${tr('护航 Q')}<small data-ui="cost"></small></button>
     <div class="r-feedback" role="status" data-ui="feedback" hidden></div>
     <div class="r-advice" data-ui="hint"></div>
     <div class="r-controls">
-      <button class="r-helm" aria-label="拖动操纵船头，向下倒划"><i></i><b>前划</b><b>倒划</b></button>
-      <div class="r-boosts"><button data-hold="brake">倒划 <small>S</small></button>
-      <button data-hold="boost"><strong>冲刺</strong><small>按住 / 空格</small><i></i></button></div>
+      <button class="r-helm" aria-label="${tr('拖动操纵船头，向下倒划')}"><i></i><b>${tr('前划')}</b><b>${tr('倒划')}</b></button>
+      <div class="r-boosts"><button data-hold="brake">${tr('倒划')} <small>S</small></button>
+      <button data-hold="boost"><strong>${tr('冲刺')}</strong><small>${tr('按住 / 空格')}</small><i></i></button></div>
     </div>
     <div class="r-count"></div>`
   const el = Object.fromEntries([...root.querySelectorAll('[data-ui]')].map((n) => [n.dataset.ui, n]))
@@ -195,23 +198,24 @@ export function createRound({ root, level, seed, keys, reduce, signal, finish })
   // 左右箭头相对于船身。弯道里两个桥洞可能都在同一侧，不能把左右洞当成左右舵。
   function gateTip(gate) {
     const dx = gate.x - s.x
-    const action = gate.risky ? '金洞双分' : '青洞修船'
+    const action = gate.risky ? tr('金洞双分') : tr('青洞修船')
     if (Math.abs(dx) <= gate.clearance) return action + ' ✓'
     return action + (dx < 0 ? ' ← ' : ' → ') + Math.abs(dx).toFixed(1) + 'm'
   }
   function hud() {
     const bridge = course.bridges[s.passed]
     const distance = bridge ? Math.max(0, Math.ceil(bridge.z - s.z)) : 0
-    el.score.textContent = s.score + ' 分' + (s.combo > 1 ? ' · ' + s.combo + '连' : '')
+    el.score.textContent = tr('{0} 分', s.score) + (s.combo > 1 ? ' · ' + tr('{0}连', s.combo) : '')
     el.ward.disabled = s.spent || s.shield > 0 || !s.cargo
     el.ward.classList.toggle('active', s.ward > 0)
-    el.cost.textContent = s.ward > 0 ? s.ward.toFixed(1) + ' 秒' : s.spent ? '过桥恢复' : '用 1 盏灯'
-    el.sent.textContent = '已送 ' + s.delivered + ' / ' + s.goal + ' 盏'
-    el.hp.textContent = '船体 ' + '◆'.repeat(s.hp) + '◇'.repeat(s.maxHp - s.hp)
-    el.cargo.textContent = '载灯 ' + '●'.repeat(s.cargo) + '○'.repeat(s.capacity - s.cargo)
+    el.cost.textContent =
+      s.ward > 0 ? s.ward.toFixed(1) + tr(' 秒') : s.spent ? tr('过桥恢复') : tr('用 1 盏灯')
+    el.sent.textContent = tr('已送 {0} / {1} 盏', s.delivered, s.goal)
+    el.hp.textContent = tr('船体 ') + '◆'.repeat(s.hp) + '◇'.repeat(s.maxHp - s.hp)
+    el.cargo.textContent = tr('载灯 ') + '●'.repeat(s.cargo) + '○'.repeat(s.capacity - s.cargo)
     el.time.textContent = timeText(s.timeLeft)
     el.time.classList.toggle('w-danger', s.timeLeft < 20)
-    el.bridge.textContent = bridge ? '第 ' + (s.passed + 1) + ' / 7 桥　' + distance + ' m' : '终点'
+    el.bridge.textContent = bridge ? tr('第 {0} / 7 桥　{1} m', s.passed + 1, distance) : tr('终点')
     meter.style.transform = 'scaleX(' + Math.min(1, Math.max(0, s.z / course.length)) + ')'
     for (let i = 0; i < marks.length; i++)
       marks[i].className = i >= s.passed ? '' : course.bridges[i].lit >= 0 ? 'lit' : 'missed'
@@ -229,31 +233,31 @@ export function createRound({ root, level, seed, keys, reduce, signal, finish })
         Math.abs(a.x - s.x - (s.vx * (a.z - s.z)) / Math.max(3, s.vz)) < a.r + 1.1
     )
     const tip = s.vortex
-      ? '漩涡吸力 · 向外转舵，冲刺脱身'
+      ? tr('漩涡吸力 · 向外转舵，冲刺脱身')
       : collision
-        ? (collision.type === 'ice' ? '浮冰横移' : '前方礁石') + ' · 侧划避让'
+        ? (collision.type === 'ice' ? tr('浮冰横移') : tr('前方礁石')) + tr(' · 侧划避让')
         : urgent
-          ? `过桥前还需 ${shortage} 盏 · 可倒划补灯`
+          ? tr('过桥前还需 {0} 盏 · 可倒划补灯', shortage)
           : distance < 28 && bridge
             ? s.cargo
               ? bridge.gates.map(gateTip).join('　')
-              : '空船过桥会断连 · 可以倒划捞灯'
+              : tr('空船过桥会断连 · 可以倒划捞灯')
             : s.cargo === s.capacity
-              ? '灯舱已满 · 再捞可补体力'
+              ? tr('灯舱已满 · 再捞可补体力')
               : s.elapsed < 12
-                ? '划进漂灯光圈 · 下拉可倒划'
+                ? tr('划进漂灯光圈 · 下拉可倒划')
                 : s.timeLeft < (course.length - s.z) / 5
-                  ? '时间紧迫 · 向前划，加速赶路'
+                  ? tr('时间紧迫 · 向前划，加速赶路')
                   : s.hp <= 2
-                    ? '带灯穿青色桥洞，修复船体'
-                    : '连续交灯可加分 · 谨防浮冰'
+                    ? tr('带灯穿青色桥洞，修复船体')
+                    : tr('连续交灯可加分 · 谨防浮冰')
     el.hint.textContent = tip
     el.hint.classList.toggle('w-danger', !!(collision || s.vortex || urgent))
   }
   function step(dt) {
     if (remaining > 0) {
       remaining -= dt
-      count.textContent = remaining > 0 ? Math.ceil(remaining) : '出发'
+      count.textContent = remaining > 0 ? Math.ceil(remaining) : tr('出发')
       return
     }
     if (s.elapsed > 0.5) count.hidden = true
@@ -281,20 +285,20 @@ export function createRound({ root, level, seed, keys, reduce, signal, finish })
     if (improved) record(id, s.score)
     const rank = s.won
       ? s.lit === 7 && s.gold >= 3 && s.hits === 0
-        ? '金桥领航员'
+        ? tr('金桥领航员')
         : s.lit === 7
-          ? '七桥守灯人'
-          : '河谷信使'
-      : '未能送达'
+          ? tr('七桥守灯人')
+          : tr('河谷信使')
+      : tr('未能送达')
     const tip = s.won
-      ? '试试点亮七座桥、走三次金洞并全程无撞击。'
+      ? tr('试试点亮七座桥、走三次金洞并全程无撞击。')
       : s.hp <= 0
-        ? '多走青色宽洞。带灯通过才会修船。'
-        : '捞到灯以后再过桥，错过时下拉倒划。'
+        ? tr('多走青色宽洞。带灯通过才会修船。')
+        : tr('捞到灯以后再过桥，错过时下拉倒划。')
     finish({
       title: rank,
-      body: `<div class="w-result">${s.score} 分 <small>${improved ? '本机新最佳' : guide.levels[level]}</small></div>
-      <p>${s.reason}</p><p>送灯 ${s.delivered} / ${s.goal}　点亮 ${s.lit} 座桥　金洞 ${s.gold} 次<br>碰撞 ${s.hits} 次　护航抵挡 ${s.saves} 次　用时 ${timeText(s.elapsed)}</p>
+      body: `<div class="w-result">${tr('{0} 分', s.score)} <small>${improved ? tr('本机新最佳') : guide.levels[level]}</small></div>
+      <p>${s.reason}</p><p>${tr('送灯 {0} / {1}　点亮 {2} 座桥　金洞 {3} 次', s.delivered, s.goal, s.lit, s.gold)}<br>${tr('碰撞 {0} 次　护航抵挡 {1} 次　用时 {2}', s.hits, s.saves, timeText(s.elapsed))}</p>
       <div class="w-how">${tip}</div>`,
     })
   }

@@ -1,6 +1,7 @@
 /** @file 多人街道状态。每个小镇独立维护在线旅人、雪人、飞行中的雪球和烟花，进程重启后清空。 */
 
 import { randomBytes } from 'node:crypto'
+import { text } from './validation.mjs'
 import { clearLength, flightLimit, intercept } from '../src/shared/snow-flight.js'
 import { isLook } from '../src/shared/look.js'
 
@@ -42,6 +43,7 @@ export function createPresence({ now, stream, fail, fields, valid, bounds = [] }
     gone: new Set(),
     snowmen: new Map(),
     shots: [],
+    messages: [],
     walls: bounds[i] || [],
   }))
   const sessions = new Map()
@@ -72,6 +74,7 @@ export function createPresence({ now, stream, fail, fields, valid, bounds = [] }
     if (!p.town.players.size) {
       p.town.gone.clear()
       p.town.shots.length = 0
+      p.town.messages.length = 0
     }
     if (!sessions.size) {
       clearInterval(timer)
@@ -97,7 +100,10 @@ export function createPresence({ now, stream, fail, fields, valid, bounds = [] }
    */
   function flush() {
     const t = now()
-    for (const town of towns) expireSnow(town, t)
+    for (const town of towns) {
+      expireSnow(town, t)
+      while (town.messages.length && town.messages[0].at <= t - 300_000) town.messages.shift()
+    }
     for (const { players, gone } of towns) {
       const up = [],
         looks = []
@@ -155,6 +161,7 @@ export function createPresence({ now, stream, fail, fields, valid, bounds = [] }
       credits: 3,
       refill: t,
       nextGift: 0,
+      nextChat: 0,
       sent: [],
       received: [],
       balls: 3,
@@ -175,6 +182,28 @@ export function createPresence({ now, stream, fail, fields, valid, bounds = [] }
     )
     const lights = display(town, t)
     if (lights) send(p, lights)
+    const recent = town.messages.filter((m) => t - m.at < 300_000)
+    if (recent.length) send(p, format('chatHistory', recent))
+  }
+  /**
+   * 仅广播给连接所在小镇，包含发言者和室内旅人。客户端不能指定身份、收件人或目标镇。
+   * @param {{token:string,text:string}} body 连接令牌和最多 120 个 Unicode 码点的纯文本。
+   * @returns {void}
+   */
+  function chat(body) {
+    fields(body, ['token', 'text'])
+    const t = now()
+    const p = player(body.token, t)
+    const content = text(body.text, 120).replace(/\s+/gu, ' ').trim()
+    valid(/[^\p{C}\p{Z}]/u.test(content) && !/[\u202a-\u202e\u2066-\u2069]/u.test(content))
+    if (t < p.nextChat) fail(429, 'chat_wait', '请稍等两秒再发言。')
+    p.nextChat = t + 2000
+    const message = { from: p.id, at: t, text: content }
+    const { town } = p
+    town.messages.push(message)
+    if (town.messages.length > 12) town.messages.shift()
+    const line = format('chat', message)
+    for (const visitor of town.players.values()) if (online(visitor, t)) send(visitor, line)
   }
   /**
    * 查找操作令牌对应的有效连接。
@@ -615,5 +644,5 @@ export function createPresence({ now, stream, fail, fields, valid, bounds = [] }
     const line = display(town, t, true)
     for (const visitor of town.players.values()) send(visitor, line)
   }
-  return { join, move, gift, snow, fireworks }
+  return { join, move, gift, snow, fireworks, chat }
 }

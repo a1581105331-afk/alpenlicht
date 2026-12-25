@@ -1,5 +1,7 @@
 /** @file 三维小镇主循环，协调输入、步行、自动寻路、滑雪与多人互动。 */
 
+import { t as tr } from '../i18n.js'
+
 import '../activities/snowplay.css'
 import { createSparklers } from '../activities/sparklers.js'
 import { createFireworks } from '../activities/fireworks.js'
@@ -211,6 +213,7 @@ export function walk({
     showCount = 0,
     firing = false
   let currentGuide = -1,
+    screenWidth = 0,
     screenHeight = 0
   function sightline(g) {
     const dx = px - g.x,
@@ -238,8 +241,11 @@ export function walk({
         currentGuide = i
       }
       tag.hidden = false
-      tag.style.left = clamp(50 + point.x * 50, 16, 84) + '%'
-      const top = clamp(50 - point.y * 50, 22, 73)
+      // 横向给长译名留出半个标签宽度，不在渲染循环里读取布局。
+      const edge = Math.min(44, Math.max(16, 9600 / screenWidth))
+      tag.style.left = clamp(50 + point.x * 50, edge, 100 - edge) + '%'
+      const low = screenWidth <= 600 && screenHeight > 545 ? Math.max(22, 25800 / screenHeight) : 22
+      const top = clamp(50 - point.y * 50, low, 73)
       tag.style.top = top + '%'
       // 矮屏上方优先留给操作栏，隐藏重叠的文字气泡，雪人本身仍可点击或按 E 交谈。
       tag.classList.toggle('underToolbar', screenHeight <= 520 && (top * screenHeight) / 100 < 158)
@@ -319,7 +325,15 @@ export function walk({
       if (request.signal.aborted) return
       third = chooseView(false)
       paintView()
-      notify('暂时无法切换第三人称，请重试。')
+      notify(
+        tr(
+          '暂时无法切换第三人称，请重试。',
+          'Third-person view unavailable. Try again.',
+          'Außenansicht nicht verfügbar. Versuche es erneut.',
+          'Vue à la troisième personne indisponible. Réessaie.',
+          'Vista in terza persona non disponibile. Riprova.'
+        )
+      )
     } finally {
       if (request === gridRequest) {
         gridRequest = null
@@ -470,6 +484,7 @@ export function walk({
   function resize() {
     const { clientWidth: x, clientHeight: y } = canvas
     if (!x || !y) return
+    screenWidth = x
     screenHeight = y
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, res, Math.sqrt(2300000 / (x * y))))
     renderer.setSize(x, y, false)
@@ -551,7 +566,15 @@ export function walk({
     if (sky || fly !== null) enter(true)
     const path = nav.route([px, py], to)
     if (!path.length) {
-      notify('前方有障碍，试试旁边的雪路。')
+      notify(
+        tr(
+          '前方有障碍，试试旁边的雪路。',
+          'Path blocked. Try the snow path nearby.',
+          'Weg versperrt. Nimm den Schneeweg daneben.',
+          'Passage bloqué. Essaie le sentier voisin.',
+          'Strada bloccata. Prova il sentiero vicino.'
+        )
+      )
       return
     }
     skate = null
@@ -566,7 +589,17 @@ export function walk({
       heading = Math.atan2(px - g.x, py - g.z)
       lift = -0.12
       if (chat) onGuide(i)
-      else notify('找到' + g.name + '了，点雪人聊一聊。')
+      else
+        notify(
+          tr(
+            '找到{0}了，点雪人聊一聊。',
+            'You found {0}! Tap the snowman to chat.',
+            '{0} gefunden! Tippe zum Reden auf den Schneemann.',
+            'Voici {0} ! Touche le bonhomme pour discuter.',
+            'Ecco {0}! Tocca il pupazzo per parlare.',
+            g.name
+          )
+        )
     })
   }
   function talk(i) {
@@ -583,7 +616,7 @@ export function walk({
     tour(at, () => {
       heading = yaw
       lift = pitch
-      notify('已到达' + name)
+      notify(tr('已到达', 'You’ve reached ', 'Angekommen · ', 'Arrivée · ', 'Arrivo · ') + name)
     })
   }
   function friends() {
@@ -603,7 +636,15 @@ export function walk({
   function meet(id) {
     const p = friends().find((f) => f.id === id)
     if (!p) {
-      notify('这位旅人已经离开。')
+      notify(
+        tr(
+          '这位旅人已经离开。',
+          'This traveler has left.',
+          'Dieser Gast ist gegangen.',
+          'Ce visiteur est parti.',
+          'Questo viaggiatore se n’è andato.'
+        )
+      )
       return
     }
     if (p.action === 'ski') {
@@ -614,7 +655,16 @@ export function walk({
     tour(at, () => {
       heading = dir
       lift = -0.21
-      notify('到达 ' + nickname(id) + ' 刚才的位置')
+      notify(
+        tr(
+          '到达 {0} 刚才的位置',
+          'Last location of {0}',
+          'Letzter Standort von {0}',
+          'Dernière position de {0}',
+          'Ultima posizione di {0}',
+          nickname(id)
+        )
+      )
     })
   }
   function streetPlan() {
@@ -657,10 +707,42 @@ export function walk({
       ;[heading, lift] = district.direction
       if (town === 2) {
         if (!reduce) skate = 0
-        notify(reduce ? '已到冰场，拖动摇杆可以滑行。' : '沿冰面滑一圈，移动或拖动视角可随时停下。')
+        notify(
+          reduce
+            ? tr(
+                '已到冰场，拖动摇杆可以滑行。',
+                'At the rink. Drag the stick to skate.',
+                'Auf der Eisbahn. Ziehe den Stick zum Laufen.',
+                'À la patinoire. Fais glisser le joystick pour patiner.',
+                'Sei sulla pista. Trascina la levetta per pattinare.'
+              )
+            : tr(
+                '沿冰面滑一圈，移动或拖动视角可随时停下。',
+                'Skating a lap. Move or drag the view to stop.',
+                'Eine Runde auf dem Eis. Bewege dich oder ziehe die Ansicht zum Anhalten.',
+                'Un tour sur la glace. Bouge ou fais glisser la vue pour t’arrêter.',
+                'Un giro sul ghiaccio. Muoviti o trascina la visuale per fermarti.'
+              )
+        )
       } else {
         activity.start()
-        notify(town === 0 ? '市集送你一杯热可可，圣诞快乐。' : '河灯顺着溪水漂向下游。')
+        notify(
+          town === 0
+            ? tr(
+                '市集送你一杯热可可，圣诞快乐。',
+                'A hot cocoa from the market. Merry Christmas!',
+                'Ein heißer Kakao vom Markt. Frohe Weihnachten!',
+                'Un chocolat chaud offert par le marché. Joyeux Noël !',
+                'Una cioccolata calda offerta dal mercato. Buon Natale!'
+              )
+            : tr(
+                '河灯顺着溪水漂向下游。',
+                'Your lantern floats downstream.',
+                'Deine Laterne treibt flussabwärts.',
+                'Ta lanterne dérive au fil de l’eau.',
+                'La tua lanterna galleggia lungo il torrente.'
+              )
+        )
       }
     })
   }
@@ -724,14 +806,38 @@ export function walk({
     const left = Math.ceil(((litHands.get(identity) || 0) - now) / 1000)
     const local = left > 0 && !race && !sky && fly === null
     const count = litRemote.length + Number(local)
-    const name = local ? '呲呲花 · ' + left + ' 秒' : '点呲呲花　G'
+    const name = local
+      ? tr(
+          '呲呲花 · {0} 秒',
+          'Sparkler · {0} s',
+          'Funken · {0} s',
+          'Étincelles · {0} s',
+          'Stellina · {0} s',
+          left
+        )
+      : tr('点呲呲花　G', 'Sparkler · G', 'Wunderkerze · G', 'Cierge magique · G', 'Stellina · G')
     const note =
       show.remaining() > 0
-        ? showCount + ' 人合放 · 烟花绽放中'
+        ? tr(
+            '{0} 人合放 · 烟花绽放中',
+            '{0} together · Fireworks!',
+            '{0} zusammen · Feuerwerk!',
+            'À {0} · Feu d’artifice !',
+            'In {0} · Fuochi d’artificio!',
+            showCount
+          )
         : count >= 3
-          ? count + ' 人合放'
+          ? tr('{0} 人合放', '{0} together', '{0} zusammen', 'À {0}', 'In {0}', count)
           : count
-            ? count + ' / 3 人 · 再来 ' + (3 - count) + ' 人放烟花'
+            ? tr(
+                '{0} / 3 人 · 再来 {1} 人放烟花',
+                '{0}/3 · {1} more for fireworks',
+                '{0}/3 · Noch {1} fürs Feuerwerk',
+                '{0}/3 · Encore {1} pour le feu d’artifice',
+                '{0}/3 · Mancano {1} per i fuochi',
+                count,
+                3 - count
+              )
             : ''
     if (sparkName.textContent !== name) sparkName.textContent = name
     const info = document.getElementById('sparkInfo')

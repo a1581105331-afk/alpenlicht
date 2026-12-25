@@ -1,4 +1,5 @@
 /** @file 可以走动的 3D 小屋。按需加载，自带渲染器，离开时释放全部显存。 */
+import { tr } from './room-copy.js'
 
 import * as T from 'three'
 import { visitors } from '../world/visitors.js'
@@ -226,7 +227,7 @@ export async function walkRoom({ stage, pieces, theme, building, id, notify, bak
     toggle.classList.toggle('live', third)
     toggle.setAttribute('aria-pressed', third)
     // 与街道按钮一致，文字显示接下来能切换到的视角。
-    toggle.querySelector('span').textContent = third ? '第一人称' : '第三人称'
+    toggle.querySelector('span').textContent = third ? tr('第一人称') : tr('第三人称')
   }
   function switchView() {
     if (actions.seat) {
@@ -247,7 +248,7 @@ export async function walkRoom({ stage, pieces, theme, building, id, notify, bak
     route = close ? [] : paths.route([px, pz], to)
     if (!close && !route.length) {
       halt()
-      notify('这里被挡住了，换个位置试试。')
+      notify(tr('这里被挡住了，换个位置试试。'))
       return
     }
     arrive = look
@@ -542,7 +543,7 @@ export async function walkRoom({ stage, pieces, theme, building, id, notify, bak
   function interrupt() {
     if (signal.aborted) return
     dispose()
-    onBreak('3D 画面中断了，已换成平面小屋。')
+    onBreak(tr('3D 画面中断了，已换成平面小屋。'))
   }
   function frame(ms) {
     try {
@@ -558,7 +559,7 @@ export async function walkRoom({ stage, pieces, theme, building, id, notify, bak
     renderer.shadowMap.type = T.PCFShadowMap
     renderer.shadowMap.autoUpdate = false
     renderer.shadowMap.needsUpdate = true
-    if (renderer.getContext().isContextLost()) throw new Error('WebGL 上下文已失效。')
+    if (renderer.getContext().isContextLost()) throw new Error(tr('WebGL 上下文已失效。'))
     paintView()
     // 先画好第一帧再由上层移除开门提示，避免白屏。
     render(performance.now())

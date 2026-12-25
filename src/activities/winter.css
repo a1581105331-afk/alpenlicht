@@ -981,3 +981,93 @@
     padding: 7px 11px;
   }
 }
+
+/* 拉丁语系计分板需要为长单词和译文留出折行空间。 */
+html:not(:lang(zh)) .c-read {
+  min-width: 0;
+  max-width: 200px;
+}
+html:not(:lang(zh)) .c-read small {
+  min-width: 0;
+}
+html:not(:lang(zh)) .c-dock button {
+  white-space: normal;
+  line-height: 1.18;
+}
+html:not(:lang(zh)) .r-advice {
+  max-width: 42vw;
+}
+@media (max-width: 740px) {
+  html:not(:lang(zh)) .c-info {
+    max-width: calc(100vw - 178px);
+  }
+  html:not(:lang(zh)) .c-score,
+  html:not(:lang(zh)) .r-head {
+    gap: 5px;
+    padding: 7px;
+  }
+  html:not(:lang(zh)) .c-score strong {
+    font-size: 12px;
+  }
+  html:not(:lang(zh)) .c-score strong span {
+    margin: 0 3px;
+  }
+  html:not(:lang(zh)) .c-dock button {
+    max-width: 115px;
+    padding: 6px 10px;
+    font-size: 13px;
+  }
+  html:not(:lang(zh)) .c-read {
+    font-size: 12px;
+  }
+  html:not(:lang(zh)) .c-slider output {
+    font-size: 10px;
+  }
+  html:not(:lang(zh)) .r-boosts button:first-child {
+    font-size: 12px;
+  }
+}
+@media (max-width: 740px) and (min-height: 521px) {
+  html:not(:lang(zh)) .r-advice {
+    max-width: calc(100vw - 24px);
+    width: max-content;
+  }
+}
+@media (max-width: 420px) {
+  html:not(:lang(zh)) .r-boat div,
+  html:not(:lang(zh)) .w-head:is(.r-head, .c-score) small {
+    font-size: 10px;
+  }
+  html:not(:lang(zh)) #winter:is(.curl, .river) .w-nav button {
+    font-size: 12px;
+    padding: 0 8px;
+  }
+  html:not(:lang(zh)) .c-shot {
+    gap: 7px;
+  }
+  html:not(:lang(zh)) .c-slider {
+    font-size: 11px;
+  }
+}
+@media (max-height: 520px) {
+  html:not(:lang(zh)) .c-info {
+    max-width: 30vw;
+  }
+  html:not(:lang(zh)) .c-dock {
+    max-width: calc(100vw - 20px);
+  }
+}
+
+/* 难度名称、重赛按钮和每日赛道可在窄屏分行。 */
+html:not(:lang(zh)) .w-card :is(.w-levels, .w-options, .w-foot, .w-seed) button {
+  white-space: normal;
+  padding-inline: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.28;
+  letter-spacing: normal;
+  hyphens: auto;
+}
+html:not(:lang(zh)) .w-card :is(.w-foot, .w-seed) {
+  gap: 6px;
+}

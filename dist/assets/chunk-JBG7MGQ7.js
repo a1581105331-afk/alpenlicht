@@ -1,1 +1,0 @@
-import{f as a}from"./chunk-K3M6B7GU.js";var e="alpenlicht-look",r=null,t=!1;try{let o=JSON.parse(localStorage.getItem(e));a(o)&&(r=o)}catch{}var i=()=>r,p=()=>t;function m(o){if(!a(o))return!1;r={coat:o.coat,scarf:o.scarf,hat:o.hat};try{localStorage.setItem(e,JSON.stringify(r)),t=!1}catch{t=!0}return!t}export{i as a,p as b,m as c};

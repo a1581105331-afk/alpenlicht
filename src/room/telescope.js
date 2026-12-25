@@ -1,4 +1,5 @@
 /** @file 小屋望远镜。星座为冬季夜空的示意图，星云、远山与星点在本机绘制。 */
+import { tr } from './room-copy.js'
 
 const turn = Math.PI * 2
 const clamp = (v, low, high) => Math.min(high, Math.max(low, v))
@@ -6,7 +7,7 @@ const clamp = (v, low, high) => Math.min(high, Math.max(low, v))
 // 以最低倍率的视野半径为单位。星点的第三项标记暖色亮星，连线按星点序号绘制。
 const charts = [
   {
-    name: '猎户座',
+    name: tr('猎户座'),
     x: 0,
     y: 0,
     stars: [
@@ -25,7 +26,7 @@ const charts = [
     ],
   },
   {
-    name: '金牛座',
+    name: tr('金牛座'),
     x: 1.04,
     y: -0.49,
     stars: [
@@ -45,7 +46,7 @@ const charts = [
     ],
   },
   {
-    name: '御夫座',
+    name: tr('御夫座'),
     x: 0.14,
     y: -1.27,
     stars: [
@@ -59,7 +60,7 @@ const charts = [
     paths: [[0, 1, 2, 3, 4, 5, 0]],
   },
   {
-    name: '双子座',
+    name: tr('双子座'),
     x: -1.05,
     y: -0.71,
     stars: [
@@ -171,18 +172,18 @@ export function openTelescope(space, onClose) {
   const panel = document.createElement('section')
   panel.className = 'telescope'
   panel.tabIndex = -1
-  panel.setAttribute('aria-label', '冬夜观星，方向键移动，按加减键变焦，按 Esc 收起')
-  panel.innerHTML = `<div class="scope-lens"><canvas aria-label="拖动星空，点选亮星查看星座"></canvas></div>
-    <div class="scope-title">冬夜观星<span>拖动星空 · 点选亮星</span></div>
-    <button type="button" class="scope-close" aria-keyshortcuts="Escape">收起望远镜</button>
+  panel.setAttribute('aria-label', tr('冬夜观星，方向键移动，按加减键变焦，按 Esc 收起'))
+  panel.innerHTML = `<div class="scope-lens"><canvas aria-label="${tr('拖动星空，点选亮星查看星座')}"></canvas></div>
+    <div class="scope-title">${tr('冬夜观星')}<span>${tr('拖动星空 · 点选亮星')}</span></div>
+    <button type="button" class="scope-close" aria-keyshortcuts="Escape">${tr('收起望远镜')}</button>
     <div class="scope-nav">
-      <button type="button" aria-label="上一个星座">‹</button>
-      <button type="button" class="scope-name" title="对准这个星座" aria-live="polite"></button>
-      <button type="button" aria-label="下一个星座">›</button>
+      <button type="button" aria-label="${tr('上一个星座')}">‹</button>
+      <button type="button" class="scope-name" title="${tr('对准这个星座')}" aria-live="polite"></button>
+      <button type="button" aria-label="${tr('下一个星座')}">›</button>
     </div>
     <div class="scope-zoom">
-      <button type="button" aria-label="缩小">−</button><output></output>
-      <button type="button" aria-label="放大">＋</button>
+      <button type="button" aria-label="${tr('缩小')}">−</button><output></output>
+      <button type="button" aria-label="${tr('放大')}">＋</button>
     </div>`
   const canvas = panel.querySelector('canvas'),
     c = canvas.getContext('2d'),

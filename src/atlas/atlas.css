@@ -605,3 +605,36 @@
     font-size: 12px;
   }
 }
+
+/* 长地名可排两行。保留完整的导航按钮名及当前路线。 */
+html:not(:lang(zh)) .a-label span {
+  max-width: 8em;
+  white-space: normal;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+html:not(:lang(zh)) .a-card button {
+  max-width: 52%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+  padding-inline: 10px;
+}
+html:not(:lang(zh)) .a-card button svg {
+  flex: none;
+}
+html:not(:lang(zh)) .a-tabs button {
+  padding-inline: 2px;
+  font-size: 12px;
+}
+html:not(:lang(zh)) .a-links button {
+  flex-direction: column;
+  font-size: 12px;
+  gap: 1px;
+}
+@container (max-width: 430px) {
+  html:not(:lang(zh)) .a-label span {
+    font-size: 10px;
+    max-width: 7em;
+  }
+}

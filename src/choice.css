@@ -64,7 +64,7 @@
   font-size: 16px;
 }
 .homes b:after {
-  content: '看房 ›';
+  content: var(--view-chalet, '看房 ›');
   font-size: 13px;
   font-weight: 500;
   color: #98402a;
@@ -268,7 +268,7 @@
 }
 
 .homes.visiting b:after {
-  content: '去门口 ›';
+  content: var(--visit-chalet, '去门口 ›');
 }
 @media (max-width: 735px) {
   .homes.visiting b:after {

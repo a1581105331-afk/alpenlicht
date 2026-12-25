@@ -1,4 +1,5 @@
 /** @file 松岭镇冰壶的瞄准、滑行擦冰和多局计分。电脑、单人及同屏对手共用一个局面。 */
+import { tr } from './curl-copy.js'
 import { createCurlGame, rink } from './curl-game.js'
 import { curlView } from './curl-view.js'
 import { record } from './winter.js'
@@ -6,27 +7,29 @@ import { record } from './winter.js'
 /** 选择电脑难度或同屏轮流投壶，明确冰况和保护规则。 */
 export const guide = {
   id: 'curl',
-  title: '月光冰壶',
-  place: '松岭镇',
-  subtitle: 'TANNENHÖHE',
-  levels: ['新手', '棋手', '大师', '双人'],
-  start: '开始对局',
-  stroll: '只去冰场滑冰',
-  intro: '三局累计得分，每局红蓝各四壶。离圆心最近的一方得分，圈内每一颗比对手最近壶更近的壶计 1 分。',
+  title: tr('月光冰壶'),
+  place: tr('松岭镇'),
+  subtitle: tr('TANNENHÖHE'),
+  levels: [tr('新手'), tr('棋手'), tr('大师'), tr('双人')],
+  start: tr('开始对局'),
+  stroll: tr('只去冰场滑冰'),
+  intro: tr('三局累计得分，每局红蓝各四壶。离圆心最近的一方得分，圈内每一颗比对手最近壶更近的壶计 1 分。'),
   notes: [
-    '你执红壶 · 对手偶尔会投偏',
-    '你执红壶 · 对手会绕过掩护、击出占位壶',
-    '你执红壶 · 大师只显示瞄准线，自己判断弧度和落点',
-    '同屏轮流投壶 · 看清红蓝回合再出手',
+    tr('你执红壶 · 对手偶尔会投偏'),
+    tr('你执红壶 · 对手会绕过掩护、击出占位壶'),
+    tr('你执红壶 · 大师只显示瞄准线，自己判断弧度和落点'),
+    tr('同屏轮流投壶 · 看清红蓝回合再出手'),
   ],
-  tips: '<b>点冰面瞄准</b>，再调力度和旋向。除大师外，会预演未擦冰时的路线。<br><b>投出后按住擦冰</b>，早擦增距，晚擦减弧。<br>前三投不能打飞对方金圈守卫。得分方下一局先投，平分加赛。',
+  tips: tr(
+    '<b>点冰面瞄准</b>，再调力度和旋向。除大师外，会预演未擦冰时的路线。<br><b>投出后按住擦冰</b>，早擦增距，晚擦减弧。<br>前三投不能打飞对方金圈守卫。得分方下一局先投，平分加赛。'
+  ),
   best(level) {
     if (level === 3) return ''
     const n = record('curl.' + level)
-    return n ? '本机战绩 · 已胜 ' + n + ' 场' : ''
+    return n ? tr('本机战绩 · 已胜 {0} 场', n) : ''
   },
 }
-const teams = ['红方', '蓝方']
+const teams = [tr('红方'), tr('蓝方')]
 const adjust = (key, title, range, step, help) => `<label class="c-slider"><span>${title}</span>
   <input type="range" aria-label="${title}" name="${key}" min="${range[0]}" max="${range[1]}" step="${step}"/>
   <output></output><small>${help}</small></label>`
@@ -54,22 +57,22 @@ export function createRound({ root, level, seed, keys, reduce, signal, finish })
     hintTime = 0
   const history = []
   root.innerHTML = `
-    <div class="c-surface" aria-label="在冰面上点按瞄准，拖动微调"></div>
+    <div class="c-surface" aria-label="${tr('在冰面上点按瞄准，拖动微调')}"></div>
     <div class="w-head c-score">
-      <div><small class="c-end"></small><strong>红 <b></b><span>:</span><b></b> 蓝</strong></div>
+      <div><small class="c-end"></small><strong>${tr('红')} <b></b><span>:</span><b></b> ${tr('蓝')}</strong></div>
       <div class="c-situation"><span></span><small></small></div>
     </div>
-    <div class="c-wind"><button type="button" aria-pressed="false">全场俯视</button><small></small></div>
+    <div class="c-wind"><button type="button" aria-pressed="false">${tr('全场俯视')}</button><small></small></div>
     <div class="c-info">
       <span class="c-attempt"></span><div class="c-stocks"></div>
       <p class="c-status" role="status"></p>
     </div>
     <div class="c-dock">
-      <div class="c-shot">${adjust('aim', '瞄点', [-4, 4], 0.01, '← →')}${adjust('power', '力度', [0, 100], 0.1, '↑ ↓')}${adjust('spin', '旋向', [-1, 1], 0.05, 'Q / E')}</div>
+      <div class="c-shot">${adjust('aim', tr('瞄点'), [-4, 4], 0.01, '← →')}${adjust('power', tr('力度'), [0, 100], 0.1, '↑ ↓')}${adjust('spin', tr('旋向'), [-1, 1], 0.05, 'Q / E')}</div>
       <div class="c-read"><b></b><small></small></div>
-      <button class="c-release">投壶<small>空格</small></button>
-      <button class="c-brush">按住擦冰<small>空格 · 1.2 秒</small><i></i></button>
-      <button class="c-fast">快进对手回合</button>
+      <button class="c-release">${tr('投壶')}<small>${tr('空格')}</small></button>
+      <button class="c-brush">${tr('按住擦冰')}<small>${tr('空格 · 1.2 秒')}</small><i></i></button>
+      <button class="c-fast">${tr('快进对手回合')}</button>
     </div>`
   const get = (sel) => root.querySelector(sel)
   const field = get('.c-surface'),
@@ -97,8 +100,8 @@ export function createRound({ root, level, seed, keys, reduce, signal, finish })
           : k === 'power'
             ? String(+n.toFixed(1))
             : Math.abs(n) < 0.001
-              ? '直线'
-              : (n < 0 ? '左 ' : '右 ') + Math.round(Math.abs(n) * 100)
+              ? tr('直线')
+              : (n < 0 ? tr('左 ') : tr('右 ')) + Math.round(Math.abs(n) * 100)
     }
     if (level === 2) {
       // 大师局的虚线只给出出手方向，落点要根据本局冰况与旋向自行推断。
@@ -108,55 +111,54 @@ export function createRound({ root, level, seed, keys, reduce, signal, finish })
         z: rink.start + ((rink.tee - rink.start) * i) / 46,
       }))
       path = { stop, points }
-      label.textContent = '大师 · 直线瞄准'
-      sub.textContent = '虚线不含侧偏和弧线'
+      label.textContent = tr('大师 · 直线瞄准')
+      sub.textContent = tr('虚线不含侧偏和弧线')
       return
     }
     path = game.preview(plan)
     const d = Math.hypot(path.stop.x, path.stop.z - rink.tee)
     const short = path.stop.z < rink.hog + rink.radius
     label.textContent = path.guard
-      ? '将碰到守卫'
+      ? tr('将碰到守卫')
       : path.hit != null
-        ? '预计撞壶'
+        ? tr('预计撞壶')
         : short
-          ? '力度不足'
+          ? tr('力度不足')
           : path.out
-            ? '可能出界'
+            ? tr('可能出界')
             : d <= rink.house + rink.radius
-              ? '预计进圈'
+              ? tr('预计进圈')
               : path.stop.z < rink.tee
-                ? '前场守卫'
-                : '落点偏远'
+                ? tr('前场守卫')
+                : tr('落点偏远')
     sub.textContent = path.guard
-      ? '打出界将被复位'
+      ? tr('打出界将被复位')
       : path.hit != null
-        ? '增力击出 · 减力贴靠'
-        : '距心 ' + d.toFixed(2) + ' m · 未擦冰'
+        ? tr('增力击出 · 减力贴靠')
+        : tr('距心 {0} m · 未擦冰', d.toFixed(2))
     label.classList.toggle('w-danger', path.guard || path.out || short)
   }
   function update() {
     const turn = teams[s.turn]
-    const perEnd = s.limit === 1 ? '加赛决胜' : '第 ' + s.end + ' / 3 局'
-    get('.c-end').textContent = perEnd + ' · 总分'
+    const perEnd = s.limit === 1 ? tr('加赛决胜') : tr('第 {0} / 3 局', s.end)
+    get('.c-end').textContent = perEnd + tr(' · 总分')
     root.querySelectorAll('.c-score b').forEach((b, i) => (b.textContent = s.scores[i]))
-    get('.c-situation span').textContent = '本局 ' + s.count[0] + ' : ' + s.count[1]
-    get('.c-situation small').textContent = teams[s.hammer] + '后手'
+    get('.c-situation span').textContent = tr('本局 ') + s.count[0] + ' : ' + s.count[1]
+    get('.c-situation small').textContent = tr('{0}后手', teams[s.hammer])
     get('.c-wind small').textContent =
-      '冰速 ' +
+      tr('冰速 ') +
       Math.round(s.ice * 100) +
       '%　' +
-      (s.drift < 0 ? '← 左偏 ' : '右偏 → ') +
+      (s.drift < 0 ? tr('← 左偏 ') : tr('右偏 → ')) +
       Math.round(Math.abs(s.drift) * 100) +
       ' cm'
     root.dataset.team = s.turn
-    get('.c-attempt').textContent =
-      (s.ai ? '蓝方 · ' + guide.levels[level] : turn) +
-      '　第 ' +
-      (s.used[s.turn] + 1) +
-      ' / ' +
-      s.limit +
-      ' 壶'
+    get('.c-attempt').textContent = tr(
+      '{0}　第 {1} / {2} 壶',
+      s.ai ? tr('蓝方 · ') + guide.levels[level] : turn,
+      s.used[s.turn] + 1,
+      s.limit
+    )
     get('.c-stocks').innerHTML = Array.from(
       { length: s.limit },
       (_, i) => '<i class="' + (i < s.used[s.turn] ? 'used' : '') + '"></i>'
@@ -174,8 +176,8 @@ export function createRound({ root, level, seed, keys, reduce, signal, finish })
     else {
       path = null
       label.classList.remove('w-danger')
-      label.textContent = s.ai ? (s.phase === 'aim' ? '蓝方正在读冰' : '蓝方出手') : '滑行中'
-      sub.textContent = s.ai ? '观察对手的停点' : '早擦增距 · 晚擦减弧'
+      label.textContent = s.ai ? (s.phase === 'aim' ? tr('蓝方正在读冰') : tr('蓝方出手')) : tr('滑行中')
+      sub.textContent = s.ai ? tr('观察对手的停点') : tr('早擦增距 · 晚擦减弧')
     }
   }
   function resetInput() {
@@ -261,7 +263,7 @@ export function createRound({ root, level, seed, keys, reduce, signal, finish })
     () => {
       overhead = !overhead
       toggle.setAttribute('aria-pressed', String(overhead))
-      toggle.textContent = overhead ? '看近景' : '全场俯视'
+      toggle.textContent = overhead ? tr('看近景') : tr('全场俯视')
     },
     { signal }
   )
@@ -293,33 +295,33 @@ export function createRound({ root, level, seed, keys, reduce, signal, finish })
     const won = done && s.winner === 0
     const title = done
       ? local
-        ? teams[s.winner] + '获胜'
+        ? tr('{0}获胜', teams[s.winner])
         : won
-          ? '赢下比赛'
-          : '蓝方获胜'
+          ? tr('赢下比赛')
+          : tr('蓝方获胜')
       : tied
-        ? '平分加赛'
-        : '第 ' + s.end + ' 局结束'
+        ? tr('平分加赛')
+        : tr('第 {0} 局结束', s.end)
     if (won && !local) record('curl.' + level, record('curl.' + level) + 1)
     const byEnd = history
       .map(
         ([a, b], i) =>
-          '<span>' + (i > 2 ? '加赛' : '第 ' + (i + 1) + ' 局') + '　' + a + ' : ' + b + '</span>'
+          '<span>' + (i > 2 ? tr('加赛') : tr('第 {0} 局', i + 1)) + '　' + a + ' : ' + b + '</span>'
       )
       .join('')
     const nextHammer = s.count[0] ? 1 : s.count[1] ? 0 : s.hammer
     const note = tied
-      ? '双方各投一壶，过线后离圆心更近的一方获胜。'
+      ? tr('双方各投一壶，过线后离圆心更近的一方获胜。')
       : done
         ? local
-          ? '同屏双人 · 红方在左，蓝方在右'
-          : guide.levels[level] + '对战 · ' + (guide.best(level) || '尝试用弧线绕过守卫。')
-        : '下一局' + teams[nextHammer] + '后手，注意冰速和侧偏的变化。'
+          ? tr('同屏双人 · 红方在左，蓝方在右')
+          : guide.levels[level] + tr('对战 · ') + (guide.best(level) || tr('尝试用弧线绕过守卫。'))
+        : tr('下一局{0}后手，注意冰速和侧偏的变化。', teams[nextHammer])
     finish({
       title,
-      body: `<div class="w-result">红 ${s.scores[0]} : ${s.scores[1]} 蓝</div>
+      body: `<div class="w-result">${tr('红')} ${s.scores[0]} : ${s.scores[1]} ${tr('蓝')}</div>
       <p>${s.last}</p><div class="c-history">${byEnd}</div><div class="w-how">${note}</div>`,
-      next: done ? '' : tied ? '投决胜壶' : '下一局',
+      next: done ? '' : tied ? tr('投决胜壶') : tr('下一局'),
     })
   }
   const keyPair = (pos, neg) => Number(keys.has(pos)) - Number(keys.has(neg))
@@ -336,7 +338,11 @@ export function createRound({ root, level, seed, keys, reduce, signal, finish })
       }
       hintTime -= dt
       const hint =
-        hintTime > 0 ? lastHint : s.guards.length ? '金圈守卫受保护，打飞会复位' : '点冰面瞄准 · 拖动微调'
+        hintTime > 0
+          ? lastHint
+          : s.guards.length
+            ? tr('金圈守卫受保护，打飞会复位')
+            : tr('点冰面瞄准 · 拖动微调')
       if (status.textContent !== hint) status.textContent = hint
       return
     }
@@ -360,15 +366,15 @@ export function createRound({ root, level, seed, keys, reduce, signal, finish })
     sweep.disabled = !canSweep()
     if (!s.ai) {
       label.textContent = s.hits
-        ? '碰撞 ' + s.hits + ' 次'
+        ? tr('碰撞 {0} 次', s.hits)
         : s.sweeping
-          ? '擦冰中'
+          ? tr('擦冰中')
           : s.sweep
-            ? '滑行中'
-            : '擦冰结束'
+            ? tr('滑行中')
+            : tr('擦冰结束')
       sub.textContent = s.sweep
-        ? '可擦 ' + (s.sweep * 1.2).toFixed(1) + ' 秒 · 早擦增距，晚擦减弧'
-        : '等待石壶停稳'
+        ? tr('可擦 {0} 秒 · 早擦增距，晚擦减弧', (s.sweep * 1.2).toFixed(1))
+        : tr('等待石壶停稳')
     }
   }
   return {

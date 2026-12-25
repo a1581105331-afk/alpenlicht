@@ -244,3 +244,15 @@ body > #music {
     min-width: 30px;
   }
 }
+
+/* 允许曲名和状态独立换行，音量条保留整行。 */
+html:not(:lang(zh)) #musicPanel .music-line[role='status'] {
+  white-space: normal;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  overflow-wrap: anywhere;
+}
+html:not(:lang(zh)) #musicTitle {
+  font-size: 16px;
+  letter-spacing: normal;
+}

@@ -6,6 +6,7 @@ import { createServer } from 'node:http'
 import { join, resolve } from 'node:path'
 import { json, limitBuckets, readBody, staticFiles } from './server/http.mjs'
 import { createPresence } from './server/presence.mjs'
+import { suggestedLanguages } from './server/language.mjs'
 import { replay } from './server/scores.mjs'
 import { digest, openStore } from './server/store.mjs'
 import { fail, fields, queryTown, valid } from './server/validation.mjs'
@@ -130,6 +131,10 @@ export function createVillage({
       fail(403, 'origin', '请从本站访问。')
     }
     const secure = origin.startsWith('https:')
+    if (method === 'GET' && path === '/api/language') {
+      rate('all:' + ip, 600)
+      return json(res, { languages: suggestedLanguages(ip) })
+    }
     const name = secure ? '__Host-alpen' : 'alpen'
     const cookie = () =>
       h.cookie
@@ -141,6 +146,7 @@ export function createVillage({
     // 街头动作按连接分发，赠礼扣库存时还需要核对小屋的 Cookie。
     if (
       path === '/api/people' ||
+      path === '/api/people/chat' ||
       path === '/api/people/gift' ||
       path === '/api/people/snow' ||
       path === '/api/people/fireworks'
@@ -153,6 +159,9 @@ export function createVillage({
       if (path === '/api/people') {
         rate('positions:' + ip, 512, 1_000)
         people.move(await readBody(req, 512))
+      } else if (path === '/api/people/chat') {
+        rate('chat:' + ip, 90)
+        people.chat(await readBody(req, 1600))
       } else if (path === '/api/people/fireworks') {
         rate('fireworks:' + ip, 96)
         people.fireworks(await readBody(req, 128))

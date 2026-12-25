@@ -2,6 +2,12 @@
  * @file 浏览器入口。协调小镇、室内编辑器、弹窗和实时连接，保存当前页面的状态摘要。
  * 从 startup 看初始化，从 dispatch 看按钮动作，从 update 看状态如何反映到街景。
  */
+import { locale, resumeLanguage } from './i18n.js'
+import { localizeEntry } from './entrance.js'
+import { tr } from './locales/entry.js'
+import { gameHelp } from './locales/help.js'
+import { apiError } from './locales/errors.js'
+import { villageChat } from './village-chat.js'
 import { guides, dialogue } from './activities/guides.js'
 import { activities } from './activities/activities.js'
 import { live } from './live.js'
@@ -18,17 +24,25 @@ import { districts } from './world/districts.js'
 import { walk } from './world/walk.js'
 import { ownLook } from './world/closet.js'
 import { mountMusic } from './music.js'
+import './entrance.css'
 const $ = (s) => document.getElementById(s)
 const terrain = $('world'),
   room = $('room'),
   panel = $('panel')
-/** 顺序与 districts、雪山全景和服务端的镇编号一致。每项依次为中文名、外文名、明信片文案。 */
+/** 顺序与 districts、雪山全景和服务端的镇编号一致。每项依次为显示名、当地名、明信片文案。 */
 const profiles = [
-  ['雪峰镇', 'Schneespitz', '钟楼的灯火照亮木屋市集。'],
-  ['霞谷镇', 'Abendtal', '七桥护灯 · 驾船穿越冰川急流'],
-  ['松岭镇', 'Tannenhöhe', '月光冰壶 · 单人挑战或同屏对战'],
+  [tr('雪峰镇'), 'Schneespitz', tr('钟楼的灯火照亮木屋市集。')],
+  [tr('霞谷镇'), 'Abendtal', tr('七桥护灯 · 驾船穿越冰川急流')],
+  [tr('松岭镇'), 'Tannenhöhe', tr('月光冰壶 · 单人挑战或同屏对战')],
 ]
-const houses = ['松针小屋', '鹿角旅店', '石泉木屋', '雪绒花舍', '林间旅舍', '雪橇小屋']
+const houses = [
+  tr('松针小屋'),
+  tr('鹿角旅店'),
+  tr('石泉木屋'),
+  tr('雪绒花舍'),
+  tr('林间旅舍'),
+  tr('雪橇小屋'),
+]
 /**
  * 把镇内房号转换为玩家看到的门牌。每栋楼按二楼左、二楼右、一楼左、一楼右排列。
  * @param {number} i 从 0 开始的房号，最大为 23。
@@ -46,7 +60,14 @@ let flat = false,
   timer,
   busy = false,
   ready = false
-const active = () => !busy && !panel.open && room.hidden && $('winter').hidden
+localizeEntry(() => ({ town, walking: terrain.classList.contains('walking') }))
+const resume = resumeLanguage()
+const chatBox = villageChat({
+  current: () => ({ town, name: profiles[town][0] }),
+  stop: () => engine?.stop(),
+  send: (text) => link.chat(text),
+})
+const active = () => !chatBox.open() && !busy && !panel.open && room.hidden && $('winter').hidden
 function notify(text) {
   clearTimeout(timer)
   $('notify').hidden = false
@@ -76,13 +97,13 @@ async function api(path, method = 'GET', body) {
     if (r.status === 204) return
     const j = await r.json()
     if (!r.ok) {
-      const err = new Error(j.message || '请求未完成')
+      const err = new Error(apiError(j.error, j.message || '请求未完成'))
       err.code = j.error
       throw err
     }
     return j
   } catch (e) {
-    if (!e.code || e.name === 'AbortError') throw new Error('连接暂时中断，请检查网络后重试。')
+    if (!e.code || e.name === 'AbortError') throw new Error(tr('连接暂时中断，请检查网络后重试。'))
     throw e
   } finally {
     clearTimeout(timeout)
@@ -96,18 +117,21 @@ function info() {
   $('explore').textContent = districts[town].activity
   if (flat && typeof POSTERS !== 'undefined')
     $('village').style.background = 'url(' + POSTERS[town] + ') center / cover'
-  $('region').textContent = profiles[town][1] + '  /  SWISS ALPS'
-  $('status').textContent = townState.lit.length + ' 盏窗灯　·　' + townState.busy.length + ' / 24 入住'
+  $('region').textContent =
+    locale === 'zh-Hans'
+      ? profiles[town][1] + '  /  SWISS ALPS'
+      : tr('瑞士阿尔卑斯山').toUpperCase() + '  /  0' + (town + 1)
+  $('status').textContent = tr('{0} 盏窗灯　·　{1} / 24 入住', townState.lit.length, townState.busy.length)
   $('home').disabled = false
   $('keychain').hidden = false
-  $('keyLabel').textContent = state.me ? address(state.me.room) + ' · 钥匙' : '找回小屋'
+  $('keyLabel').textContent = state.me ? tr('{0} · 钥匙', address(state.me.room)) : tr('找回小屋')
   $('home').textContent = state.me
     ? state.me.home === town
-      ? '我的小屋'
-      : '回家'
+      ? tr('我的小屋')
+      : tr('回家')
     : townState.busy.length === 24
-      ? '已满 · 换镇'
-      : '入住'
+      ? tr('已满 · 换镇')
+      : tr('入住')
 }
 /**
  * 合并服务器摘要。推送可能只有 towns，必须保留本地 me，再找出需要重绘的楼。
@@ -137,7 +161,9 @@ function popup(title, body) {
   panel.innerHTML =
     '<header><h2 id="dialogTitle">' +
     title +
-    '</h2><button class="x" data-go="close" aria-label="关闭">×</button></header>' +
+    '</h2><button class="x" data-go="close" aria-label="' +
+    tr('关闭') +
+    '">×</button></header>' +
     body
   if (!panel.open) panel.showModal()
 }
@@ -153,13 +179,13 @@ function towns() {
     .map(([name, local, description], i) => {
       const count = state.towns[i].busy.length,
         here = i === town
-      const tag = [here ? '当前' : '', home === i ? '我的家' : ''].filter(Boolean).join(' · ')
+      const tag = [here ? tr('当前') : '', home === i ? tr('我的家') : ''].filter(Boolean).join(' · ')
       return `<button type="button" class="postcard" data-go="town:${i}" aria-current="${here ? 'location' : 'false'}">
    ${posters[i] ? `<img src="${posters[i]}" alt="" decoding="async">` : ''}
-   <span class="postmark">${local}</span>
+   <span class="postmark">${locale === 'zh-Hans' ? local : '0' + (i + 1) + ' / 03'}</span>
    <span class="posttitle"><b>${name}</b>${tag ? `<small>${tag}</small>` : ''}</span>
    <span class="postnote">${description}</span>
-   <span class="postcount">${count} / 24 ${count === 24 ? '已满' : '入住'}</span>
+   <span class="postcount">${count} / 24 ${count === 24 ? tr('已满') : locale === 'zh-Hans' ? tr('入住') : ''}</span>
   </button>`
     })
     .join('')
@@ -167,18 +193,18 @@ function towns() {
     home == null
       ? ''
       : home === town
-        ? minor('退房并删除内容', 'leave')
+        ? minor(tr('退房并删除内容'), 'leave')
         : state.towns[town].busy.length < 24
-          ? primary('搬到' + profiles[town][0], 'move')
+          ? primary(tr('搬到{0}', profiles[town][0]), 'move')
           : ''
   popup(
-    '去另一座小镇',
+    tr('去另一座小镇'),
     '<div class="postcards">' +
       cards +
       '</div>' +
       (home == null
         ? ''
-        : '<p class="tripnote">去别处逛逛，' + profiles[home][0] + '的房间会为你保留。</p>') +
+        : '<p class="tripnote">' + tr('去别处逛逛，{0}的房间会为你保留。', profiles[home][0]) + '</p>') +
       footer
   )
 }
@@ -191,13 +217,15 @@ function mine(i) {
 function model(i, interactive = false) {
   return (
     '<div class="pane"><canvas width="580" height="396" aria-label="' +
-    houses[i] +
-    '外观" data-model="' +
+    tr('{0}外观', houses[i]) +
+    '" data-model="' +
     i +
     '"' +
     (interactive ? ' class="turnHouse" tabindex="0"' : '') +
     '></canvas>' +
-    (interactive ? '<figcaption>左右拖动看外观</figcaption><div class="insideModel" hidden></div>' : '') +
+    (interactive
+      ? '<figcaption>' + tr('左右拖动看外观') + '</figcaption><div class="insideModel" hidden></div>'
+      : '') +
     '</div>'
   )
 }
@@ -208,7 +236,7 @@ function model(i, interactive = false) {
  */
 function cards(visit = false) {
   popup(
-    profiles[town][0] + (visit ? ' · 去邻居家' : ' · 挑一栋小屋'),
+    profiles[town][0] + (visit ? ' · ' + tr('去邻居家') : ' · ' + tr('挑一栋小屋')),
     '<div class="homes' +
       (visit ? ' visiting' : '') +
       '">' +
@@ -232,14 +260,14 @@ function cards(visit = false) {
       '</div>' +
       '<div class="homeEnd"><span>' +
       (visit
-        ? '选择一栋小屋，沿雪路走到门口。'
+        ? tr('选择一栋小屋，沿雪路走到门口。')
         : state.me
-          ? '先看房，确认搬家后再更换住址。'
-          : '选一栋，系统为你随机分配空房。') +
+          ? tr('先看房，确认搬家后再更换住址。')
+          : tr('选一栋，系统为你随机分配空房。')) +
       '</span>' +
       (!state.me && state.towns[town].busy.length < 24
-        ? primary('随机入住', 'home')
-        : primary('换小镇', 'towns')) +
+        ? primary(tr('随机入住'), 'home')
+        : primary(tr('换小镇'), 'towns')) +
       '</div>'
   )
   drawHomes()
@@ -251,7 +279,7 @@ function drawHomes() {
   for (const e of panel.querySelectorAll('[data-free]')) {
     const i = Number(e.dataset.free),
       n = available(i)
-    e.textContent = mine(i) ? '我住这里' : n ? '余 ' + n + ' 间' : '已住满'
+    e.textContent = mine(i) ? tr('我住这里') : n ? tr('余 {0} 间', n) : tr('已住满')
     e.classList.toggle('mine', mine(i))
   }
   if (engine) engine.portraits(views.map((c) => [Number(c.dataset.model), c, Number(c.dataset.yaw || 0.28)]))
@@ -283,18 +311,24 @@ function doorstep(i) {
   const current = mine(i),
     vacant = available(i)
   const joinButton = current
-    ? primary('回我的房间', 'home')
+    ? primary(tr('回我的房间'), 'home')
     : vacant
-      ? primary(state.me ? '搬到这栋' : '入住这栋', 'choose:' + i)
-      : '<p>已经住满，可以拜访亮灯的房间。</p>'
+      ? primary(state.me ? tr('搬到这栋') : tr('入住这栋'), 'choose:' + i)
+      : '<p>' + tr('已经住满，可以拜访亮灯的房间。') + '</p>'
   const rooms = [0, 1, 2, 3]
     .map((k) => {
       const id = i * 4 + k,
         own = current && state.me.room === id,
         on = lit(i, k)
       return tile(
-        address(id).split(' · ')[1] + ' 室',
-        own ? '我的家' : on ? '拜访 →' : state.towns[town].busy.includes(id) ? '布置中' : '待入住',
+        tr('{0} 室', address(id).split(' · ')[1]),
+        own
+          ? tr('我的家')
+          : on
+            ? tr('拜访 →')
+            : state.towns[town].busy.includes(id)
+              ? tr('布置中')
+              : tr('待入住'),
         'room:' + id,
         !on && !own
       )
@@ -304,16 +338,24 @@ function doorstep(i) {
     houses[i],
     '<div class="suiteCard"><div>' +
       model(i, true) +
-      '<div class="roomToggles"><button data-go="choices">‹ 全部小屋</button><button class="active" data-go="showFacade">外观</button><button data-go="showSuite:' +
+      '<div class="roomToggles"><button data-go="choices">‹ ' +
+      tr('全部小屋') +
+      '</button><button class="active" data-go="showFacade">' +
+      tr('外观') +
+      '</button><button data-go="showSuite:' +
       i +
-      '">室内样板</button></div></div>' +
+      '">' +
+      tr('室内样板') +
+      '</button></div></div>' +
       '<div class="byWindow"><strong>' +
       lodgeNotes[i] +
-      '</strong><p>这里有 4 间房，亮灯后可以拜访。</p><div class="doorList">' +
+      '</strong><p>' +
+      tr('这里有 4 间房，亮灯后可以拜访。') +
+      '</p><div class="doorList">' +
       rooms +
       '</div>' +
       joinButton +
-      (engine ? minor('在街上看看', 'see:' + i) : '') +
+      (engine ? minor(tr('在街上看看'), 'see:' + i) : '') +
       '</div></div>'
   )
   panel.scrollTop = 0
@@ -365,11 +407,11 @@ async function checkIn(house, move = false) {
   if (move) {
     panel.close()
     engine?.welcome(answer.me.room, false)
-    notify('已搬到 ' + profiles[town][0] + ' · ' + address(answer.me.room))
+    notify(tr('已搬到 {0}', profiles[town][0] + ' · ' + address(answer.me.room)))
     return
   }
   await open(answer.me.room, answer.me.lit ? undefined : answer.me)
-  if (!answer.me.lit) notify('已入住 ' + address(answer.me.room) + '，请在 30 分钟内保存点灯。')
+  if (!answer.me.lit) notify(tr('已入住 {0}，请在 30 分钟内保存点灯。', address(answer.me.room)))
 }
 /**
  * 切换游览地点并重建街景与连接，不会改变住址。
@@ -390,30 +432,44 @@ function locate() {
   if (!me) return
   selectTown(me.home)
   engine?.welcome(me.room, false)
-  notify('欢迎回家　' + profiles[me.home][0] + ' · ' + address(me.room))
+  notify(tr('欢迎回家　{0}', profiles[me.home][0] + ' · ' + address(me.room)))
 }
 async function keys() {
   if (!state.me) {
     popup(
-      '找回小屋',
-      '<p>在原来的浏览器打开小镇，可以直接回家。换了设备，请粘贴之前保存的小屋钥匙。</p>' +
-        '<input class="keyInput" id="restoreKey" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64" placeholder="32 位小屋钥匙" aria-label="小屋钥匙">' +
-        primary('回到我的小屋', 'recover')
+      tr('找回小屋'),
+      '<p>' +
+        tr('在原来的浏览器打开小镇，可以直接回家。换了设备，请粘贴之前保存的小屋钥匙。') +
+        '</p>' +
+        '<input class="keyInput" id="restoreKey" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64" placeholder="' +
+        tr('32 位小屋钥匙') +
+        '" aria-label="' +
+        tr('小屋钥匙') +
+        '">' +
+        primary(tr('回到我的小屋'), 'recover')
     )
     $('restoreKey').focus()
     return
   }
   const { hasKey } = await api('/api/key')
-  const tip = hasKey ? '你已生成过钥匙。若忘了保存，可以重新生成。' : '换设备或清理浏览器前，请先备份钥匙。'
+  const tip = hasKey
+    ? tr('你已生成过钥匙。若忘了保存，可以重新生成。')
+    : tr('换设备或清理浏览器前，请先备份钥匙。')
   popup(
-    profiles[state.me.home][0] + '的家',
-    tile(address(state.me.room), '定位 →', 'locate') +
-      '<p>无需注册，本浏览器会记住你。' +
+    tr('{0}的家', profiles[state.me.home][0]),
+    tile(address(state.me.room), tr('定位 →'), 'locate') +
+      '<p>' +
+      tr('无需注册，本浏览器会记住你。') +
       tip +
-      '</p><p>拿到钥匙的人可以改动或删除小屋，请私下保管。</p>' +
+      '</p><p>' +
+      tr('拿到钥匙的人可以改动或删除小屋，请私下保管。') +
+      '</p>' +
       (state.me.lit
-        ? primary(hasKey ? '重置小屋钥匙' : '备份小屋钥匙', hasKey ? 'resetKey' : 'issueKey')
-        : '<p>请先保存布置并点灯，预留房间会在 30 分钟后过期。</p>' + primary('继续布置', 'home'))
+        ? primary(hasKey ? tr('重置小屋钥匙') : tr('备份小屋钥匙'), hasKey ? 'resetKey' : 'issueKey')
+        : '<p>' +
+          tr('请先保存布置并点灯，预留房间会在 30 分钟后过期。') +
+          '</p>' +
+          primary(tr('继续布置'), 'home'))
   )
 }
 /**
@@ -423,13 +479,21 @@ async function keys() {
  */
 async function issueKey() {
   const { key } = await api('/api/key', 'POST', {})
-  if (!/^[0-9a-f]{32}$/i.test(key)) throw new Error('钥匙生成失败，请重试。')
+  if (!/^[0-9a-f]{32}$/i.test(key)) throw new Error(tr('钥匙生成失败，请重试。'))
   popup(
-    '收好小屋钥匙',
-    '<p>钥匙仅显示这一次。请复制到私人备忘录，或下载到自己的设备。换设备后点「找回小屋」即可使用。</p>' +
-      '<textarea class="keyInput" aria-label="私人小屋钥匙" readonly rows="2" id="privateKey"></textarea>' +
-      primary('复制钥匙', 'copyKey') +
-      '<a class="keyDownload" download="雪岭之夜-私人钥匙.txt">下载钥匙文件</a>'
+    tr('收好小屋钥匙'),
+    '<p>' +
+      tr('钥匙仅显示这一次。请复制到私人备忘录，或下载到自己的设备。换设备后点「找回小屋」即可使用。') +
+      '</p>' +
+      '<textarea class="keyInput" aria-label="' +
+      tr('私人小屋钥匙') +
+      '" readonly rows="2" id="privateKey"></textarea>' +
+      primary(tr('复制钥匙'), 'copyKey') +
+      '<a class="keyDownload" download="' +
+      tr('雪岭之夜-私人钥匙.txt') +
+      '">' +
+      tr('下载钥匙文件') +
+      '</a>'
   )
   $('privateKey').value = key
   panel.querySelector('.keyDownload').href = 'data:text/plain;charset=utf-8,' + key
@@ -480,7 +544,7 @@ async function open(id, initial, flat) {
         const before = state.me?.lit
         update(next)
         if (!before) engine?.welcome(next.me.room)
-        notify(before ? '布置已保存' : address(next.me.room) + ' 的窗灯亮了，钟楼也亮起一盏灯。')
+        notify(before ? tr('布置已保存') : tr('{0} 的窗灯亮了，钟楼也亮起一盏灯。', address(next.me.room)))
         if (!before && state.towns[town].lit.length === 24) engine?.celebrate()
       }
     },
@@ -488,7 +552,7 @@ async function open(id, initial, flat) {
 }
 function chat(i) {
   const { name, role } = guides[i]
-  popup(role + '雪人 · ' + name, dialogue(i, town, state.me, districts[town].activity, tile))
+  popup(tr('{0}雪人 · {1}', role, name), dialogue(i, town, state.me, districts[town].activity, tile))
 }
 /**
  * 解析页面的 data-go 操作。房间、地图、换镇由这里处理，活动命令交给 activities。
@@ -509,12 +573,19 @@ async function dispatch(value) {
       break
     case 'guides':
       popup(
-        '找一位雪人向导',
+        tr('找一位雪人向导'),
         guides
           .map(({ name, role }, k) =>
             tile(
               name + ' · ' + role,
-              ['小镇入口', '钟楼广场', '面包坊街', '雪岭车站', '雪场入口', '东巷花园'][k] + ' →',
+              [
+                tr('小镇入口'),
+                tr('钟楼广场'),
+                tr('面包坊街'),
+                tr('雪岭车站'),
+                tr('雪场入口'),
+                tr('东巷花园'),
+              ][k] + ' →',
               'guideTo:' + k
             )
           )
@@ -546,28 +617,30 @@ async function dispatch(value) {
       break
     case 'resetKey':
       popup(
-        '重置小屋钥匙？',
-        '<p>原钥匙将立即失效。已在用的浏览器仍可进入小屋。</p>' +
-          primary('确认重置', 'issueKey') +
-          minor('取消', 'close')
+        tr('重置小屋钥匙？'),
+        '<p>' +
+          tr('原钥匙将立即失效。已在用的浏览器仍可进入小屋。') +
+          '</p>' +
+          primary(tr('确认重置'), 'issueKey') +
+          minor(tr('取消'), 'close')
       )
       break
     case 'copyKey': {
       const field = $('privateKey')
       try {
         await navigator.clipboard.writeText(field.value)
-        panel.querySelector('[data-go=copyKey]').textContent = '已复制'
+        panel.querySelector('[data-go=copyKey]').textContent = tr('已复制')
       } catch {
         field.focus()
         field.select()
-        showError('已选中钥匙，请手动复制。')
+        showError(tr('已选中钥匙，请手动复制。'))
       }
       break
     }
     case 'recover': {
       const key = $('restoreKey').value.replace(/[\s-]/g, '').toLowerCase()
       if (!/^[0-9a-f]{32}$/.test(key)) {
-        showError('请粘贴完整的 32 位小屋钥匙。')
+        showError(tr('请粘贴完整的 32 位小屋钥匙。'))
         break
       }
       update(await api('/api/recover', 'POST', { key }))
@@ -588,7 +661,7 @@ async function dispatch(value) {
       engine?.view()
       break
     case 'summit': {
-      if (!engine) return notify('雪山缆车需要支持 3D 的浏览器。')
+      if (!engine) return notify(tr('雪山缆车需要支持 3D 的浏览器。'))
       const { openSummit } = await import('./activities/summit.js')
       panel.close()
       $('notify').hidden = true
@@ -671,23 +744,22 @@ async function dispatch(value) {
       if (!state.me) await checkIn(i)
       else
         popup(
-          '搬到' + houses[i] + '？',
-          '<p>新家位于' +
-            profiles[town][0] +
-            '，系统会在这栋里随机分配一间空房。原来的房间会腾出。家具、照片、手作和留言都随你搬家，室内窗景跟随新家变化。</p>' +
-            primary('确认搬家', 'pickMove:' + i) +
-            minor('再看看', 'suite:' + i)
+          tr('搬到{0}？', houses[i]),
+          '<p>' +
+            tr(
+              '新家位于{0}，系统会在这栋里随机分配一间空房。原来的房间会腾出。家具、照片、手作和留言都随你搬家，室内窗景跟随新家变化。',
+              profiles[town][0]
+            ) +
+            '</p>' +
+            primary(tr('确认搬家'), 'pickMove:' + i) +
+            minor(tr('再看看'), 'suite:' + i)
         )
       break
     case 'pickMove':
       await checkIn(i, true)
       break
     case 'help':
-      popup(
-        '在雪里散步',
-        '<p>点「雪山缆车」或在地图里选「缆车」上山。下车后沿步道找四个机位，最后一个能拍到本镇开场全景。点「步入小镇」沿雪路下到钟楼广场。按住拖动可以环顾，点路面可以自动绕行，点木屋可以走到门口。</p><p>电脑用 WASD 走动，左右方向键转身。手机用左下角的摇杆移动。按 V 或点屏幕上方的「第三人称」，可以从身后看见自己，再按一次换回来。在镇上任意位置按 G 或点「点呲呲花」，手里的火花会持续 12 秒。同镇有 3 个人同时点着呲呲花，天空就会绽放烟花。参与的人越多，烟花越壮观。点会挥手的雪人，或在它面前按 E，就能问路。</p><p>雪峰镇有热可可。霞谷镇点「七桥护灯」可以驾舟送灯，松岭镇点「月光冰壶」可以挑战电脑或两个人轮流投壶。想轻松散步，也可以在活动介绍里选放河灯或自由滑冰。</p><p>按 M 或点「地图」，选择地标、小屋、雪人、同镇旅人或一处雪路，预览路线后出发。「特技滑雪」可参赛和查看本镇积分榜。</p><p>在街上按 F 团雪球，按 B 在身边滚底座，再按两次堆身体、装头和帽子。每一步都要 2 秒。走到别人没完成的雪人前按 B 或点它，一起堆出大雪人。</p><p>轻按空格快投，长按空格用鼠标或方向键瞄准，松开投出，按 Esc 取消。手机按住「投雪球」拖动瞄准，松开投出。也可以直接点自己或别人堆的雪人。击中玩家会减速 2.6 秒，堆出的雪人被击中 3 次会散开。向导会留下继续指路。</p><p>「同镇」能找到其他旅人。在小屋的烘焙台做一份点心，走到对方 5 米内就能送礼。离开街道或进入小屋后，其他旅人就看不到你了。</p><p>可以点「挑小屋」对比六栋住宅的外观和室内样板，也可以点「入住」由系统随机分房。30 分钟内保存点灯。房间和留言对来访者可见。下次用同一浏览器会自动回家。换设备或清除浏览器数据前，请先点左上方的「钥匙」备份。</p>' +
-          primary('知道了', 'close')
-      )
+      popup(tr('在雪里散步'), gameHelp() + primary(tr('知道了'), 'close'))
       break
     case 'home':
       if (!state.me) {
@@ -703,28 +775,32 @@ async function dispatch(value) {
       break
     case 'move':
       popup(
-        '搬到' + profiles[town][0] + '？',
-        '<p>保留房间布置和收到的留言，在这里随机分配新房间，原房间将腾空。</p>' +
-          primary('确认搬家', 'moveNow')
+        tr('搬到{0}？', profiles[town][0]),
+        '<p>' +
+          tr('保留房间布置和收到的留言，在这里随机分配新房间，原房间将腾空。') +
+          '</p>' +
+          primary(tr('确认搬家'), 'moveNow')
       )
       break
     case 'moveNow':
       update(await api('/api/join', 'POST', { town, move: true }))
       panel.close()
-      notify('已搬到' + address(state.me.room))
+      notify(tr('已搬到{0}', address(state.me.room)))
       break
     case 'leave':
       popup(
-        '要退房吗？',
-        '<p>这会删除你的布置、照片、收到和写下的留言，然后释放房间。删除后无法恢复。</p>' +
-          primary('保留房间', 'close') +
-          minor('确认退房并删除', 'erase')
+        tr('要退房吗？'),
+        '<p>' +
+          tr('这会删除你的布置、照片、收到和写下的留言，然后释放房间。删除后无法恢复。') +
+          '</p>' +
+          primary(tr('保留房间'), 'close') +
+          minor(tr('确认退房并删除'), 'erase')
       )
       break
     case 'erase':
       update(await api('/api/room', 'DELETE'))
       panel.close()
-      notify('已退房')
+      notify(tr('已退房'))
       break
     case 'reload':
       location.reload()
@@ -795,6 +871,7 @@ const link = live({
     atlasRefresh?.()
   },
   receive: fun.receive,
+  chat: chatBox,
   look: ownLook,
   occupancy(towns) {
     if (!busy && room.hidden && state.me && !towns[state.me.home].busy.includes(state.me.room)) {
@@ -826,11 +903,11 @@ document.addEventListener('visibilitychange', () => {
 async function startup() {
   try {
     const initial = await api('/api/state')
-    town = initial.me?.home ?? 0
+    town = resume?.town ?? initial.me?.home ?? 0
     update(initial)
     ready = true
   } catch (e) {
-    $('loading').innerHTML = '<p>暂时连不上小镇</p>' + primary('重试', 'reload')
+    $('loading').innerHTML = '<p>' + tr('暂时连不上小镇') + '</p>' + primary(tr('重试'), 'reload')
     return
   }
   try {
@@ -852,7 +929,7 @@ async function startup() {
       onNear: (n) => {
         target = n
         $('near').hidden = n < 0
-        $('near').textContent = n === 6 ? '点呲呲花' : n < 0 ? '' : '进入' + houses[n]
+        $('near').textContent = n === 6 ? tr('点呲呲花') : n < 0 ? '' : tr('进入{0}', houses[n])
       },
       onMode: (sky) => {
         terrain.classList.toggle('walking', !sky)
@@ -867,14 +944,15 @@ async function startup() {
       $('village').style.background = 'url(' + POSTERS[town] + ') center / cover'
     $('scenicRide').hidden = true
     const enter = document.querySelector('.enter')
-    enter.innerHTML = '拜访邻居 →'
+    enter.innerHTML = tr('拜访邻居 →')
     enter.dataset.go = 'visit'
-    notify('设备暂时无法开启 3D 漫游，仍可入住和拜访。')
+    notify(tr('设备暂时无法开启 3D 漫游，仍可入住和拜访。'))
   }
   if (engine) $('village').style.background = ''
   $('loading').hidden = true
   syncMusic = mountMusic(() => town)
   link.connect()
-  if (state.me) locate()
+  if (resume?.walking) engine?.plaza()
+  else if (!resume && state.me) locate()
 }
 startup()

@@ -7,7 +7,7 @@ ENV NODE_ENV=production \
     DATA_DIR=/var/lib/alpenlicht
 RUN mkdir -p /var/lib/alpenlicht && chown node:node /var/lib/alpenlicht
 COPY server.mjs manage.mjs ./
-COPY server/*.mjs ./server/
+COPY server/*.mjs server/languages.dat ./server/
 COPY src/shared/*.js ./src/shared/
 COPY dist/ ./dist/
 USER node

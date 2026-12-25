@@ -97,6 +97,12 @@ node server.mjs
 
 雪峰镇的主峰取材于马特洪峰，霞谷镇的冰瀑和夕照山壁参考了劳特布龙嫩与艾格峰北壁，松岭镇的月夜林海以恩加丁山谷为灵感。[雪山全景](MOUNTAINS.md)由图像生成工具制作。步道和拍摄机位均为游戏设计，没有对应的实景坐标。
 
+## 语言和公共聊天
+
+入口右上角的地球按钮可以切换简体中文、英语、德语、法语和意大利语。首次访问由服务端本地查询网络出口地区。在浏览器里用 `?lang=zh-Hans`、`?lang=en`、`?lang=de`、`?lang=fr`、`?lang=it` 可直接试用相应语言。
+
+对话气泡打开当前小镇的公共聊天。用两个浏览器进入同一小镇即可验证收发。将一个切到另一镇，双方不再收到对方的新消息。详见[语言和全镇聊天](docs/PLAY.md#语言和全镇聊天)。
+
 ## 许可证
 
-项目使用 [MIT 许可证](LICENSE)。复制或分发本项目或其实质性部分时，请保留版权和许可声明。随构建产物提供的 [Three.js](dist/THREE-LICENSE.txt)、[@jsquash/webp](dist/JSQUASH-LICENSE.txt) 和 [libwebp](dist/LIBWEBP-LICENSE.txt) 各自沿用原许可。部署和分发时，请保留 `dist/` 中的所有许可文件。
+项目使用 [MIT 许可证](LICENSE)。复制或分发本项目或其实质性部分时，请保留版权和许可声明。随构建产物提供的 [Three.js](dist/THREE-LICENSE.txt)、[@jsquash/webp](dist/JSQUASH-LICENSE.txt) 和 [libwebp](dist/LIBWEBP-LICENSE.txt) 各自沿用原许可。部署和分发时，请保留 `dist/` 中的所有许可文件。离线语言索引基于 [ip-location-db 的 user-country 数据](https://github.com/sapics/ip-location-db) 生成，数据源采用 [PDDL 1.0](https://opendatacommons.org/licenses/pddl/1-0/)。

@@ -1,9 +1,31 @@
 /** @file 同镇玩家的匿名昵称、姿态插值与合批绘制。 */
 
+import { messages } from '../i18n.js'
+
 import { guides } from '../activities/guides.js'
 import { coats, dressed, scarves } from '../shared/look.js'
 import * as T from 'three'
-const winterNames = ['雪狐', '冬鹿', '白熊', '山雀', '雪兔', '松鼠']
+const animal = messages([
+  ['雪狐', 'Snow fox', 'Polarfuchs', 'Renard', 'Volpe'],
+  ['冬鹿', 'Deer', 'Hirsch', 'Cerf', 'Cervo'],
+  ['白熊', 'Polar bear', 'Eisbär', 'Ours blanc', 'Orso'],
+  ['山雀', 'Chickadee', 'Meise', 'Mésange', 'Cincia'],
+  ['雪兔', 'Snow hare', 'Schneehase', 'Lièvre', 'Lepre'],
+  ['松鼠', 'Squirrel', 'Eichhörnchen', 'Écureuil', 'Scoiattolo'],
+  ['海豹', 'Seal', 'Robbe', 'Phoque', 'Foca'],
+  ['企鹅', 'Penguin', 'Pinguin', 'Manchot', 'Pinguino'],
+])
+const winterNames = ['雪狐', '冬鹿', '白熊', '山雀', '雪兔', '松鼠'].map((key) => animal(key))
+
+/**
+ * 榜单使用服务端分配的动物名和五位短码。只翻译系统化名，保留短码和原始排名身份。
+ * @param {string} name 排行榜返回的化名。
+ * @returns {string} 本地化的显示名称。
+ */
+export function racerName(name) {
+  return name.replace(/^([一-龥]+)(?=·[A-F0-9]{5}$)/, (key) => animal(key))
+}
+
 const style = (id) => parseInt(id.slice(-2), 16) % winterNames.length || 0
 
 /**

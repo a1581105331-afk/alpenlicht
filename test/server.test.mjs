@@ -9,6 +9,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { DatabaseSync } from 'node:sqlite'
 import { createVillage } from '../server.mjs'
+import { suggestedLanguages } from '../server/language.mjs'
 
 const pixel = 'data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAdQ5v5Xtf+BiOh/AAA='
 const home = {
@@ -70,6 +71,11 @@ async function village(t, options = {}) {
       if (set) {
         assert.match(set, /HttpOnly; SameSite=Strict/)
         cookie = set.split(';')[0]
+      }
+      if (response.status === 204) {
+        assert.equal(status, 204, method + ' ' + path)
+        assert.equal(await response.text(), '')
+        return
       }
       const body = await response.json()
       assert.equal(response.status, status, JSON.stringify({ method, path, status, error: body.error }))
@@ -659,4 +665,236 @@ test('pigment indices are validated and only affect catalog items', async (t) =>
     await owner.publish({ ...design, objects: [{ ...item, ...patch }] }, 400)
   }
   assert.deepEqual(await owner.state(), saved)
+})
+
+// 只从本地随包索引查找，覆盖网段端点、压缩写法及双栈服务器返回的映射地址。
+test('language suggestions use inclusive IP ranges and never guess for unknown addresses', () => {
+  for (const [languages, addresses] of [
+    [['zh-Hans'], ['1.0.1.0', '1.0.1.255', '::ffff:1.0.1.1', '2001:250::1']],
+    [['en'], ['8.8.8.8', '::FFFF:808:808', '2001:4860:4860::8888']],
+    [['de'], ['217.0.0.1', '2001:638::1']],
+    [['fr'], ['90.0.0.10', '2a01:cb00::2', '2A01:CB00:0:0:0:0:0:2']],
+    [['it'], ['2.32.0.1', '2001:760::1']],
+    [
+      ['de', 'fr', 'it'],
+      ['195.186.1.111', '2a02:1200::1'],
+    ],
+    [
+      [],
+      [
+        '',
+        'no address',
+        '8.8.8.8:80',
+        '0.0.0.0',
+        '127.0.0.1',
+        '192.168.0.1',
+        '::1',
+        '::ffff:10.0.0.1',
+        'fe80::1%eth0',
+        '2001:db8::1',
+        'ffff::1',
+      ],
+    ],
+  ])
+    for (const ip of addresses) assert.deepEqual(suggestedLanguages(ip), languages, ip)
+})
+
+test('language hints honor only the trusted last hop and create no visitor session', async (t) => {
+  const direct = await village(t)
+  const proxy = await village(t, { trustProxy: true })
+  async function hint(host, forwarded, languages) {
+    const response = await fetch(host.url + '/api/language', { headers: { 'X-Forwarded-For': forwarded } })
+    assert.equal(response.status, 200)
+    assert.equal(response.headers.get('set-cookie'), null)
+    assert.match(response.headers.get('cache-control'), /no-store/)
+    assert.deepEqual(await response.json(), { languages })
+  }
+  await hint(direct, '217.0.0.1', [])
+  await hint(proxy, '90.0.0.10, 217.0.0.1', ['de'])
+  await hint(proxy, '1.0.1.1, 2a02:1200::1', ['de', 'fr', 'it'])
+  await hint(proxy, '8.8.8.8, unknown', [])
+  await hint(proxy, '8.8.8.8, ::ffff:10.0.0.1', [])
+  const guest = proxy.user()
+  assert.equal(
+    (await guest.request('GET', 'language', undefined, 403, { Origin: 'https://other.test' })).error,
+    'origin'
+  )
+  assert.equal(guest.cookie(), '')
+})
+
+// 用实际 SSE 连接核验消息顺序。不能跳过历史或实时聊天事件，否则会掩盖跨镇串消息。
+async function chatPeer(t, host, town) {
+  const stream = await fetch(host.url + '/api/people?town=' + town, { signal: t.signal })
+  assert.equal(stream.status, 200)
+  assert.equal(stream.headers.get('set-cookie'), null)
+  assert.match(stream.headers.get('content-type'), /^text\/event-stream/)
+  const reader = stream.body.pipeThrough(new TextDecoderStream()).getReader()
+  let buffer = ''
+  async function receive(kind = 'chat') {
+    while (true) {
+      while (!buffer.includes('\n\n')) {
+        const { value, done } = await reader.read()
+        assert.ok(!done, 'stream ended while waiting for ' + kind)
+        buffer += value
+      }
+      const stop = buffer.indexOf('\n\n')
+      const entry = buffer.slice(0, stop)
+      buffer = buffer.slice(stop + 2)
+      if (!entry.startsWith('event: ')) continue
+      const [event, payload] = entry.split('\n')
+      const type = event.slice(7)
+      if ((type === 'people' || type === 'snow') && type !== kind) continue
+      assert.equal(type, kind)
+      return JSON.parse(payload.slice(6))
+    }
+  }
+  const { id, token } = await receive('hello')
+  const guest = host.user()
+  const send = async (text, status = 204, extra = {}) => {
+    const result = await guest.request('POST', 'people/chat', { token, text, ...extra }, status)
+    assert.equal(guest.cookie(), '')
+    return result?.error
+  }
+  return {
+    id,
+    token,
+    send,
+    receive,
+    close: () => reader.cancel(),
+    away: () => guest.request('POST', 'people', { token, action: 'away' }, 204),
+    walk: () => guest.request('POST', 'people', { token, action: 'walk', x: 5, z: -1, yaw: 0 }, 204),
+  }
+}
+
+const chatTimeout = { timeout: 8000 }
+test('chat reaches the sender and indoor neighbors only in the same town', chatTimeout, async (t) => {
+  const host = await village(t)
+  const a = await chatPeer(t, host, 0),
+    b = await chatPeer(t, host, 0),
+    c = await chatPeer(t, host, 1)
+  await a.walk()
+  await b.walk()
+  await b.away()
+  await a.send('  Salut!\t 你好\n ⛄  ')
+  const line = await a.receive()
+  assert.ok(Number.isSafeInteger(line.at))
+  assert.deepEqual(line, { from: a.id, at: line.at, text: 'Salut! 你好 ⛄' })
+  assert.deepEqual(await b.receive(), line)
+  // 以各自镇内的下一条消息作屏障，断言没有多余事件，不依赖等待超时。
+  await c.send('Grüezi')
+  assert.equal((await c.receive()).from, c.id)
+  await b.send('Ciao')
+  assert.deepEqual(await a.receive(), { from: b.id, at: line.at, text: 'Ciao' })
+  const newGuest = await chatPeer(t, host, 1)
+  assert.deepEqual(await newGuest.receive('chatHistory'), [{ from: c.id, at: line.at, text: 'Grüezi' }])
+})
+
+test(
+  'chat permits only broadcast text, validates Unicode and enforces sender cooldown',
+  chatTimeout,
+  async (t) => {
+    const host = await village(t)
+    const a = await chatPeer(t, host, 1),
+      b = await chatPeer(t, host, 1)
+    for (const extra of [{ to: b.id }, { from: b.id }, { town: 2 }, { name: 'Bob' }, { private: true }])
+      assert.equal(await a.send('Hello', 400, extra), 'invalid')
+    for (const input of [
+      null,
+      undefined,
+      5,
+      [],
+      {},
+      '',
+      '  \t\n',
+      '\u200b',
+      '\u0001test',
+      'A\u202eB',
+      '\u2066hidden',
+      '\ud800',
+      '界'.repeat(121),
+      '🎁'.repeat(121),
+    ])
+      assert.equal(await a.send(input, 400), 'invalid')
+    assert.equal(await a.send('a'.repeat(1601), 413), 'too_large')
+    assert.equal(await a.send('Hello', 403, { token: b.id }), 'offline')
+    const guest = host.user()
+    await guest.request('GET', 'people/chat', undefined, 404)
+    await guest.request('POST', 'people/chat', { token: a.token, text: 'offsite' }, 403, {
+      Origin: 'https://other.test',
+    })
+    assert.equal(guest.cookie(), '')
+    const text = '🎄'.repeat(120)
+    await a.send(text)
+    assert.equal((await b.receive()).text, text)
+    host.advance(1999)
+    assert.equal(await a.send('early', 429), 'chat_wait')
+    host.advance(1)
+    await a.send('<b>plain text</b>')
+    assert.equal((await b.receive()).text, '<b>plain text</b>')
+  }
+)
+
+test(
+  'chat history is capped, expires after five minutes and is cleared when a town empties',
+  chatTimeout,
+  async (t) => {
+    const host = await village(t)
+    const a = await chatPeer(t, host, 2)
+    const sent = []
+    for (let i = 0; i < 13; i++) {
+      if (i) host.advance(2000)
+      await a.send('n' + i)
+      sent.push(await a.receive())
+    }
+    const b = await chatPeer(t, host, 2)
+    assert.deepEqual(await b.receive('chatHistory'), sent.slice(1))
+    // 保留一个室内连接，推进至第二条消息恰好过期，第三条仍应保留。
+    await a.away()
+    for (let i = 0; i < 11; i++) {
+      host.advance(25000)
+      await a.away()
+    }
+    host.advance(3000)
+    const c = await chatPeer(t, host, 2)
+    assert.deepEqual(await c.receive('chatHistory'), sent.slice(2))
+    assert.equal(await b.send('expired', 403), 'offline')
+    // 新消息本应继续保留，只有镇内最后一人离场才会提前清空。
+    await c.send('recent')
+    assert.equal((await c.receive()).text, 'recent')
+    host.advance(30000)
+    assert.equal(await a.send('expired', 403), 'offline')
+    assert.equal(await c.send('expired', 403), 'offline')
+    const fresh = await chatPeer(t, host, 2)
+    await fresh.send('First')
+    assert.equal((await fresh.receive()).text, 'First')
+  }
+)
+
+test('chat tokens are revoked when their event stream disconnects', chatTimeout, async (t) => {
+  const host = await village(t)
+  const a = await chatPeer(t, host, 0)
+  await a.walk()
+  const b = await chatPeer(t, host, 0)
+  assert.equal((await b.receive('people')).up[0][0], a.id)
+  await a.close()
+  // 用服务端离场事件同步，避免依赖操作系统关闭套接字的时序。
+  let gone
+  do {
+    gone = (await b.receive('people')).gone
+  } while (!gone.includes(a.id))
+  assert.equal(await a.send('disconnected', 403), 'offline')
+  await b.send('still here')
+  assert.equal((await b.receive()).from, b.id)
+})
+
+test('the IP chat quota applies across towns without blocking movement', chatTimeout, async (t) => {
+  const host = await village(t)
+  const peers = await Promise.all([0, 1, 2].map((town) => chatPeer(t, host, town)))
+  for (let i = 0; i < 30; i++) {
+    if (i % 10 === 0) await Promise.all(peers.map((person) => person.away()))
+    await Promise.all(peers.map((person) => person.send('test ' + i)))
+    host.advance(2000)
+  }
+  assert.equal(await peers[1].send('over quota', 429), 'too_fast')
+  await peers[1].walk()
 })

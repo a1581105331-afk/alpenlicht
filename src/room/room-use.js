@@ -1,23 +1,24 @@
 /** @file 小屋中的坐具、读书、灯火和望远镜。所有体验只影响本次漫游。 */
+import { tr } from './room-copy.js'
 import { roomLights } from './models/lights.js'
 import { openTelescope } from './telescope.js'
 
 // 座面高度与前缘到坐骨的余量取自对应模型。物件局部 +Z 是面朝的方向。
 const chairs = {
-  chair: [0.43, 0.19, '坐上沙发'],
-  bench: [0.26, 0.105, '坐上长椅'],
-  sled: [0.28, 0.075, '坐上雪橇'],
+  chair: [0.43, 0.19, tr('坐上沙发')],
+  bench: [0.26, 0.105, tr('坐上长椅')],
+  sled: [0.28, 0.075, tr('坐上雪橇')],
 }
 const lamps = {
-  fire: ['点燃壁炉', '熄灭壁炉'],
-  tree: ['点亮圣诞树', '关闭树灯'],
-  lamp: ['打开落地灯', '关掉落地灯'],
-  lantern: ['点亮提灯', '熄灭提灯'],
+  fire: [tr('点燃壁炉'), tr('熄灭壁炉')],
+  tree: [tr('点亮圣诞树'), tr('关闭树灯')],
+  lamp: [tr('打开落地灯'), tr('关掉落地灯')],
+  lantern: [tr('点亮提灯'), tr('熄灭提灯')],
 }
 const story = [
-  '平安夜，山口最后一班小火车停了。车厢里只剩一只落单的红手套。',
-  '一只松鼠把它挂在站台的树梢。风一吹，手套就像在向山谷里的人招手。',
-  '清早，树下多了一个小雪人。它戴着另一只手套，也朝树梢挥着手。',
+  tr('平安夜，山口最后一班小火车停了。车厢里只剩一只落单的红手套。'),
+  tr('一只松鼠把它挂在站台的树梢。风一吹，手套就像在向山谷里的人招手。'),
+  tr('清早，树下多了一个小雪人。它戴着另一只手套，也朝树梢挥着手。'),
 ]
 
 /**
@@ -86,10 +87,10 @@ export function roomActions({ stage, cards, on, goTo, stop, sit, stand, lookAt, 
   function label(o) {
     if (chairs[o.id]) return chairs[o.id][2]
     if (lamps[o.id]) return lamps[o.id][Number(lights.lit(meshes.get(o.index)))]
-    if (o.id === 'telescope') return '用望远镜观星'
-    if (o.id === 'books') return '翻开故事书'
-    if (bake && o.id === 'table') return '做圣诞点心'
-    if (bake && o.id === 'mixer') return '用厨师机做点心'
+    if (o.id === 'telescope') return tr('用望远镜观星')
+    if (o.id === 'books') return tr('翻开故事书')
+    if (bake && o.id === 'table') return tr('做圣诞点心')
+    if (bake && o.id === 'mixer') return tr('用厨师机做点心')
     return ''
   }
   const available = cards.spots.filter((o) => label(o))
@@ -122,7 +123,7 @@ export function roomActions({ stage, cards, on, goTo, stop, sit, stand, lookAt, 
     book.hidden = false
     if (current) current.reading = true
     text.textContent = story[page]
-    pageButton.textContent = page === story.length - 1 ? '合上书' : '下一页'
+    pageButton.textContent = page === story.length - 1 ? tr('合上书') : tr('下一页')
   }
   function leave() {
     if (!current && page < 0 && buttons.hidden) return
@@ -132,7 +133,7 @@ export function roomActions({ stage, cards, on, goTo, stop, sit, stand, lookAt, 
     restore()
     restore = null
     current = null
-    open.textContent = '家具互动'
+    open.textContent = tr('家具互动')
     stand()
   }
   function toggle() {
@@ -154,8 +155,8 @@ export function roomActions({ stage, cards, on, goTo, stop, sit, stand, lookAt, 
       expand(false)
       hint.classList.add('gone')
       const lit = lights.toggle(meshes.get(o.index))
-      const name = { fire: '壁炉', tree: '树灯', lamp: '落地灯', lantern: '提灯' }[o.id]
-      notify(name + (lit ? '已点亮' : '已熄灭'))
+      const name = { fire: tr('壁炉'), tree: tr('树灯'), lamp: tr('落地灯'), lantern: tr('提灯') }[o.id]
+      notify(tr(lit ? '{0}已点亮' : '{0}已熄灭', name))
       return true
     }
     if (o.id === 'books' && current) {
@@ -176,7 +177,7 @@ export function roomActions({ stage, cards, on, goTo, stop, sit, stand, lookAt, 
       goTo(...pose.front, () => {
         current = pose
         restore = makeSpace(cards.group, pose)
-        open.textContent = '起身'
+        open.textContent = tr('起身')
         sit(pose)
         if (reading) turn()
       })

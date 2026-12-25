@@ -1,4 +1,5 @@
 /** @file 月光冰壶。准线、电脑试投和实战共用同一套定步长滑行、碰撞与计分规则。 */
+import { tr } from './curl-copy.js'
 
 /**
  * 冰道长度、半宽、投壶点、前掷线、圆心、得分区半径和壶半径，单位均为米。
@@ -25,7 +26,7 @@ const bend = 1.4
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
 const center = (p) => Math.hypot(p.x, p.z - rink.tee)
 const inHouse = (p) => center(p) <= rink.house + rink.radius
-const side = ['红方', '蓝方']
+const side = [tr('红方'), tr('蓝方')]
 const point = ({ x, z }) => ({ x, z })
 
 /**
@@ -237,39 +238,45 @@ function choose(s, level, random) {
   const placing = s.used[0] + s.used[1]
   const extra = s.limit === 1
   // 先用估算的无碰撞滑行距离反推力度，再交给试投检查碰撞和最终分数。
-  function target(x, z, spin, carry, label, sweep = 0) {
+  function target(x, z, spin, carry, label, sweep = 0, guard = false) {
     const dz = z - rink.start
     const range = Math.hypot(x, dz) + carry
     const ratio = range / (s.ice * distance)
     const power = (65 * (Math.sqrt(ratio) - 0.4)) / 0.6 + 0.3 * spin * spin - sweep * 0.045
     const curve = ((s.drift + spin * bend) * s.ice ** 2 * Math.min(1, ratio ** 1.35)) / (1 + carry * 0.56)
     const aim = ((x - curve) * distance) / dz
-    if (Math.abs(aim) <= 4 && power <= 100) candidates.push({ aim, power, spin, sweep, label })
+    if (Math.abs(aim) <= 4 && power <= 100) candidates.push({ aim, power, spin, sweep, label, guard })
   }
   for (const spin of spins) {
-    target(0, rink.tee, spin, 0, spin ? '绕线进营' : '直取圆心')
-    if (level === 2) target(0, rink.tee, spin, 0, '擦冰进营', 48)
+    target(0, rink.tee, spin, 0, spin ? tr('绕线进营') : tr('直取圆心'))
+    if (level === 2) target(0, rink.tee, spin, 0, tr('擦冰进营'), 48)
     if (extra) continue
     for (const sign of [-1, 1]) {
-      target(sign * 0.52, 14.83, spin, 0, '贴靠占位')
+      target(sign * 0.52, 14.83, spin, 0, tr('贴靠占位'))
       if (level === 2) {
-        target(sign * 1.06, 15.1, spin, 0, '侧翼占位')
-        target(sign * 0.23, 14.6, spin, 0, '封住圆心')
+        target(sign * 1.06, 15.1, spin, 0, tr('侧翼占位'))
+        target(sign * 0.23, 14.6, spin, 0, tr('封住圆心'))
       }
     }
-    if (placing < 5) for (const x of [-0.62, 0, 0.62]) target(x, 11.7, spin, 0, '布置守卫')
+    if (placing < 5) for (const x of [-0.62, 0, 0.62]) target(x, 11.7, spin, 0, tr('布置守卫'), 0, true)
   }
   for (const p of s.stones) {
     if (p.team === 0 && !s.guards.includes(p.id)) {
       for (const offset of level === 2 ? [-0.16, -0.07, 0, 0.07, 0.16] : [0]) {
-        target(p.x + offset, p.z, 0, 5.2, offset ? '击打后滚入' : '击出红壶')
-        if (level > 0) target(p.x + offset, p.z, 0, Math.max(1, 17.95 - p.z), '轻推清场')
+        target(p.x + offset, p.z, 0, 5.2, offset ? tr('击打后滚入') : tr('击出红壶'))
+        if (level > 0) target(p.x + offset, p.z, 0, Math.max(1, 17.95 - p.z), tr('轻推清场'))
       }
-      if (level === 2) for (const spin of [-1, 1]) target(p.x, p.z, spin, 3.8, '绕开守卫击打')
+      if (level === 2) for (const spin of [-1, 1]) target(p.x, p.z, spin, 3.8, tr('绕开守卫击打'))
     }
     if (level > 0 && p.z < rink.tee - 0.4) {
       const offset = clamp((p.x * diameter) / (rink.tee - p.z), -0.24, 0.24)
-      target(p.x + offset, p.z - diameter, 0, (rink.tee - p.z) * 1.09, p.team ? '传击进营' : '移开守卫')
+      target(
+        p.x + offset,
+        p.z - diameter,
+        0,
+        (rink.tee - p.z) * 1.09,
+        p.team ? tr('传击进营') : tr('移开守卫')
+      )
     }
   }
   let best,
@@ -283,7 +290,7 @@ function choose(s, level, random) {
       level &&
       !placing &&
       !extra &&
-      plan.label === '布置守卫' &&
+      plan.guard &&
       Math.abs(run.stone.x) < 0.4 &&
       !(s.end === 3 && s.scores[1] < s.scores[0])
     )
@@ -344,7 +351,7 @@ export function createCurlGame({ level = 1, local = false, seed = 1 } = {}) {
       shot: null,
       ice: 0.94 + ice() * 0.12,
       drift: (ice() * 2 - 1) * 0.35,
-      last: s.end === 4 ? '各投一壶，离圆心近的队伍胜出' : '观察冰速和侧偏，先瞄准再投壶',
+      last: s.end === 4 ? tr('各投一壶，离圆心近的队伍胜出') : tr('观察冰速和侧偏，先瞄准再投壶'),
     })
     prepare()
   }
@@ -386,7 +393,7 @@ export function createCurlGame({ level = 1, local = false, seed = 1 } = {}) {
       sweep: 1,
       sweeping: false,
       hits: 0,
-      last: s.ai ? '蓝方 · ' + plan.label : side[s.turn] + '出手 · 早擦增距，晚擦减弧',
+      last: s.ai ? tr('蓝方 · ') + plan.label : tr('{0}出手 · 早擦增距，晚擦减弧', side[s.turn]),
     })
     return true
   }
@@ -400,23 +407,23 @@ export function createCurlGame({ level = 1, local = false, seed = 1 } = {}) {
     s.sweeping = false
     s.activeId = null
     s.last = illegal
-      ? '打飞受保护守卫，复位并失去本投'
+      ? tr('打飞受保护守卫，复位并失去本投')
       : removed
-        ? '击出对方石壶'
+        ? tr('击出对方石壶')
         : run.out
-          ? '石壶出界或未过线'
+          ? tr('石壶出界或未过线')
           : inHouse(run.stone)
-            ? '进营 · 距圆心 ' + Math.round(center(run.stone) * 100) + ' 厘米'
+            ? tr('进营 · 距圆心 {0} 厘米', Math.round(center(run.stone) * 100))
             : run.stone.z < rink.tee
-              ? '前场守卫就位'
-              : '停在得分区外'
+              ? tr('前场守卫就位')
+              : tr('停在得分区外')
     if (s.used[0] + s.used[1] === s.limit * 2) {
       s.ai = false
       s.guards = []
       const [red, blue] = s.count
       s.scores[0] += red
       s.scores[1] += blue
-      const result = red + blue ? side[red ? 0 : 1] + '得 ' + (red + blue) + ' 分' : '本局双方未得分'
+      const result = red + blue ? tr('{0}得 {1} 分', side[red ? 0 : 1], red + blue) : tr('本局双方未得分')
       s.last = illegal ? s.last + ' · ' + result : result
       s.phase = 'end'
       if (s.end >= 3 && s.scores[0] !== s.scores[1]) {
@@ -443,8 +450,8 @@ export function createCurlGame({ level = 1, local = false, seed = 1 } = {}) {
     while (carry >= 1 - 1e-8 && run) {
       carry -= 1
       const moving = advance(run, s.ai ? run.ticks < run.brush : !!sweep)
-      if (run.hits > s.hits) s.last = run.hits > 1 ? '连环碰撞' : '撞壶'
-      if (run.out && s.activeId !== null) s.last = '投出的石壶已出界'
+      if (run.hits > s.hits) s.last = run.hits > 1 ? tr('连环碰撞') : tr('撞壶')
+      if (run.out && s.activeId !== null) s.last = tr('投出的石壶已出界')
       if (run.out) s.activeId = null
       s.hits = run.hits
       s.sweep = run.hits || run.out ? 0 : 1 - run.swept / sweepTicks

@@ -1,4 +1,5 @@
 /** @file 三镇观景索道与步道。按世界坐标和真实弧长取样，拍照与行走共用同一条路。 */
+import { tr } from './summit-copy.js'
 
 import { cableAt } from './summit-line.js'
 import { districts } from '../world/districts.js'
@@ -15,9 +16,9 @@ export function stationDrop(d) {
 
 // 各取景点都在同一条可连续行走的三维步道上，第四处沿用入镇时的相机。
 const destinations = [
-  ['采尔马特暮色', '戈尔内格拉特齿轨列车', '马特洪峰倒影'],
-  ['劳特布龙嫩瀑布', '小夏戴克山口', '少女峰夕照'],
-  ['圣莫里茨湖', '贝尔尼纳铁路', '恩加丁湖群'],
+  [tr('采尔马特暮色'), tr('戈尔内格拉特齿轨列车'), tr('马特洪峰倒影')],
+  [tr('劳特布龙嫩瀑布'), tr('小夏戴克山口'), tr('少女峰夕照')],
+  [tr('圣莫里茨湖'), tr('贝尔尼纳铁路'), tr('恩加丁湖群')],
 ]
 const views = [
   [
@@ -91,7 +92,7 @@ export function summitRoute(town) {
     samples.push(p)
     if (mark) {
       const [yaw, pitch, fov] = shot[stops.length]
-      const name = destinations[town][stops.length] ?? '小镇原景'
+      const name = destinations[town][stops.length] ?? tr('小镇原景')
       Object.assign(p, { name, yaw, pitch, fov })
       stops.push(p)
     }

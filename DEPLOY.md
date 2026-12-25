@@ -11,12 +11,16 @@
 | 用途 | 文件 |
 | --- | --- |
 | 应用入口与房间管理 | `server.mjs`、`manage.mjs` |
-| 服务端模块 | `server/` 下的全部 `.mjs` 模块 |
+| 服务端模块 | `server/` 下的全部 `.mjs` 模块及 `server/languages.dat` 离线语言索引 |
 | 客户端和服务端共用的规则 | `src/shared/` 下的全部 `.js` 文件，包含滑雪、雪球和衣柜外观校验 |
 | 前端及街道碰撞数据 | 完整的 `dist/`，保留 `.gz` 文件、`assets/camera-*.grid` 和 `street-bounds.dat` |
 | 部署配置 | `deploy/`，使用容器时另带 `Dockerfile`、`.dockerignore` 和 `compose.yaml` |
 
 无需上传开发机的 `data/`、`node_modules/`、日志和备份。新旧版本的街道和物理规则可能有差异，请将上表的文件作为一组发布。
+
+语言识别复用当前的代理信任设置。只有反向代理独占后端入口且覆盖转发头时才使用 `TRUST_PROXY=1`。首次请求 `GET /api/language` 只返回语言代码。索引缺失、地址属于内网或无匹配地区时，由浏览器语言决定。服务器不需要调用外部定位服务。
+
+更新地区数据时，从 [user-country 发布页](https://github.com/sapics/ip-location-db) 下载 `user-country-ipv4.csv`、`user-country-ipv6.csv`，以及对应的 `.csv.sha256` 校验文件。四个文件放在同一目录，在开发机运行 `python3 tools/build-language-map.py 目录路径`。校验成功后重新发布并重启服务，原始 CSV 无需上传。生产环境无需安装 Python。
 
 ## 2. 启动应用
 

@@ -1,4 +1,5 @@
 /** @file 霞谷镇七桥护灯。河道、漂移、碰撞与交付共用米制坐标，按固定步长推进。 */
+import { tr } from './river-copy.js'
 
 const dt = 1 / 60,
   reachLength = 120,
@@ -213,7 +214,7 @@ export function createRiver({ level = 0, seed = 1 } = {}) {
     state.cargo--
     state.spent = true
     state.ward = 2.5
-    alert('燃灯护航 · 2.5 秒内可挡一次撞击')
+    alert(tr('燃灯护航 · 2.5 秒内可挡一次撞击'))
     return true
   }
 
@@ -224,26 +225,28 @@ export function createRiver({ level = 0, seed = 1 } = {}) {
     if (state.ward > 0) {
       state.ward = 0
       state.saves++
-      alert('护航挡住撞击 · 连送保留')
+      alert(tr('护航挡住撞击 · 连送保留'))
       return
     }
     state.hp--
     state.combo = 0
     const lost = state.cargo > 0
     if (lost) state.cargo--
-    alert(name + (lost ? ' · 掉落一盏灯' : ' · 耐久 −1'), true)
-    if (!state.hp) finish('木舟受损，下一趟试试在青色桥洞送灯修船')
+    alert(name + (lost ? tr(' · 掉落一盏灯') : tr(' · 耐久 −1')), true)
+    if (!state.hp) finish(tr('木舟受损，下一趟试试在青色桥洞送灯修船'))
   }
 
   function collect(item) {
     item.active = false
     if (state.cargo < state.capacity) {
       state.cargo++
-      alert(state.cargo === state.capacity ? '灯舱已满 · 准备过桥' : '捞起河灯 · ' + state.cargo + ' / 3')
+      alert(
+        state.cargo === state.capacity ? tr('灯舱已满 · 准备过桥') : tr('捞起河灯 · ') + state.cargo + ' / 3'
+      )
     } else {
       state.energy = Math.min(1, state.energy + 0.35)
       state.score += 35
-      alert('满舱补给 · 回气 +35 分')
+      alert(tr('满舱补给 · 回气 +35 分'))
     }
   }
 
@@ -262,22 +265,24 @@ export function createRiver({ level = 0, seed = 1 } = {}) {
       if (repair) state.hp++
       state.score += points
       alert(
-        (gate.risky ? '金桥双倍' : repair ? '青桥修复' : '青桥送达') + ' · ' + state.cargo + ' 盏 +' + points
+        (gate.risky ? tr('金桥双倍') : repair ? tr('青桥修复') : tr('青桥送达')) +
+          tr(' · {0} 盏 +{1}', state.cargo, points)
       )
       state.cargo = 0
     } else {
       state.combo = 0
-      alert('空舱过桥 · 连送中断', true)
+      alert(tr('空舱过桥 · 连送中断'), true)
     }
     if (state.passed === course.bridges.length) {
       const missing = state.goal - state.delivered
-      if (missing > 0) finish('抵达终点，还差 ' + missing + ' 盏河灯')
-      else finish('七桥抵达 · 已计入余时和船体奖励', true)
+      if (missing > 0) finish(tr('抵达终点，还差 {0} 盏河灯', missing))
+      else finish(tr('七桥抵达 · 已计入余时和船体奖励'), true)
     } else {
       // 过桥后无法折返。余下各桥即使全都满载也无法达标时，直接给出重试机会。
       const left = course.bridges.length - state.passed
       const limit = state.delivered + left * state.capacity
-      if (limit < state.goal) finish(`还剩 ${left} 座桥，满载也只能送到 ${limit} 盏。下次过桥前先倒划补灯。`)
+      if (limit < state.goal)
+        finish(tr('还剩 {0} 座桥，满载也只能送到 {1} 盏。下次过桥前先倒划补灯。', left, limit))
     }
   }
 
@@ -295,7 +300,7 @@ export function createRiver({ level = 0, seed = 1 } = {}) {
       state.vz = touchingPier ? Math.min(0, state.vz) : -3.8
       if (!touchingPier) {
         state.vx = -Math.sign(dx) * 3.5
-        damage('撞到桥墩')
+        damage(tr('撞到桥墩'))
         touchingPier = true
       }
     } else if (state.z >= bridge.z) {
@@ -334,7 +339,7 @@ export function createRiver({ level = 0, seed = 1 } = {}) {
     }
     coreTime = trapped ? coreTime + dt : 0
     if (coreTime > 0.64) {
-      damage('卷入漩涡')
+      damage(tr('卷入漩涡'))
       coreTime = 0
       if (state.done) return
       state.vz = 10
@@ -373,7 +378,7 @@ export function createRiver({ level = 0, seed = 1 } = {}) {
         state.vx -= inward * nx
         state.vz -= inward * nz
         if (state.shield <= 0) {
-          damage(moving ? '撞上浮冰' : '触礁')
+          damage(moving ? tr('撞上浮冰') : tr('触礁'))
           if (state.done) return
           state.vx += Math.sign(dx || 1) * (moving ? 6.8 : 4.8)
           state.vz *= moving ? 0.56 : 0.16
@@ -383,7 +388,7 @@ export function createRiver({ level = 0, seed = 1 } = {}) {
     const center = course.center(state.z),
       limit = course.half(state.z) - radius
     if (Math.abs(state.x - center) > limit) {
-      if (!bank) alert('擦岸减速 · 向河心转舵', true)
+      if (!bank) alert(tr('擦岸减速 · 向河心转舵'), true)
       bank = true
       const side = Math.sign(state.x - center)
       state.x = center + side * limit
@@ -391,7 +396,7 @@ export function createRiver({ level = 0, seed = 1 } = {}) {
       state.vz *= 0.84
     } else if (Math.abs(state.x - center) < limit - 0.4) bank = false
     crossBridge()
-    if (!state.done && !state.timeLeft) finish('天亮了 · 在直道上冲刺能省下时间')
+    if (!state.done && !state.timeLeft) finish(tr('天亮了 · 在直道上冲刺能省下时间'))
   }
 
   /**

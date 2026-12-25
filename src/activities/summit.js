@@ -1,4 +1,5 @@
 /** @file 观光索道与山脊摄影步道。沿用当前小镇，照片只在用户设备上生成。 */
+import { tr } from './summit-copy.js'
 import { Group, Mesh, CircleGeometry, MeshBasicMaterial, Float32BufferAttribute } from 'three'
 import { summitRoute, footing, composed, postcard, EYE } from './summit-route.js'
 import { createCar } from './summit-car.js'
@@ -18,9 +19,9 @@ const clamp = (x, min, max) => Math.min(max, Math.max(min, x))
 const ease = (t) => t * t * (3 - 2 * t)
 const rideSeconds = 32
 const hometown = [
-  '沿灯火弯道找马特洪峰，再等红色齿轨列车驶过山腰。',
-  '顺着教堂尖顶看瀑布，山口旅馆背后是艾格峰。',
-  '从湖畔木屋出发，去石拱桥等贝尔尼纳列车。',
+  tr('沿灯火弯道找马特洪峰，再等红色齿轨列车驶过山腰。'),
+  tr('顺着教堂尖顶看瀑布，山口旅馆背后是艾格峰。'),
+  tr('从湖畔木屋出发，去石拱桥等贝尔尼纳列车。'),
 ]
 const glyph = {
   camera: 'M2 8h4l2-3h8l2 3h4v12H2zM16 13.5a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
@@ -79,7 +80,7 @@ function dispose(group) {
  * 开始一次观光。街上其他玩家收到离场事件，返回时恢复原来的位置和朝向。
  * @param {Object} engine 小镇的漫游控制器。
  * @param {number} town 当前镇号。
- * @param {string} title 小镇中文名。
+ * @param {string} title 当前语言的小镇名称。
  * @param {Function} onExit 离开后恢复礼物通知。
  * @param {Function} notify 异常提示。
  * @returns {void}
@@ -140,37 +141,37 @@ export function openSummit(engine, town, title, onExit, notify) {
   const keys = new Set()
   const now = () => stops.findIndex((s) => Math.abs(s.d - d) < 1.5)
   const next = (dir) => (dir > 0 ? stops.find((s) => s.d > d + 1.5) : stops.findLast((s) => s.d < d - 1.5))
-  const scene = title + ' · 雪山缆车'
+  const scene = title + ' · ' + tr('雪山缆车')
   root.className = 'summit'
   root.setAttribute('aria-label', scene)
   root.dataset.phase = 'play'
   root.innerHTML = `
     <div class="s-window"></div>
-    <div class="s-stick" aria-label="拖动摇杆沿步道行走" hidden><i></i></div>
+    <div class="s-stick" aria-label="${tr('拖动摇杆沿步道行走')}" hidden><i></i></div>
     <div class="s-top">
-      ${button('exit', icon('back') + '返回')}
+      ${button('exit', icon('back') + tr('返回'))}
       <div class="s-title"><strong></strong><small></small></div>
     </div>
     <div class="s-lens">
-      ${button('switch', '全景')}
-      ${button('zoomIn', '＋', 'aria-label="拉近"')}
+      ${button('switch', tr('全景'))}
+      ${button('zoomIn', '＋', `aria-label="${tr('拉近')}"`)}
       <output>1×</output>
-      ${button('zoomOut', '－', 'aria-label="拉远"')}
-      ${button('side', '换边', 'hidden')}
+      ${button('zoomOut', '－', `aria-label="${tr('拉远')}"`)}
+      ${button('side', tr('换边'), 'hidden')}
     </div>
     <div class="s-heading" hidden><span></span><div class="s-track"><i></i></div></div>
     <div class="s-tip" role="status"></div>
     <div class="s-actions">
-      ${button('prev', '暂停')}
-      ${button('align', icon('aim') + '<span>看主峰</span>')}
-      ${button('photo', icon('camera'), 'aria-label="拍照" title="拍照（P）"')}
-      ${button('next', '下车徒步')}
+      ${button('prev', tr('暂停'))}
+      ${button('align', icon('aim') + '<span>' + tr('看主峰') + '</span>')}
+      ${button('photo', icon('camera'), `aria-label="${tr('拍照')}" title="${tr('拍照（P）')}"`)}
+      ${button('next', tr('下车徒步'))}
     </div>
     <div class="s-print" hidden>
-      <div role="dialog" aria-modal="true" aria-label="照片预览">
-        <img alt="刚刚拍下的雪景">
+      <div role="dialog" aria-modal="true" aria-label="${tr('照片预览')}">
+        <img alt="${tr('刚刚拍下的雪景')}">
         <div class="s-caption"><strong></strong><span></span></div>
-        <div class="s-options">${button('return', '继续观景')}<a>保存照片 ↓</a></div>
+        <div class="s-options">${button('return', tr('继续观景'))}<a>${tr('保存照片 ↓')}</a></div>
       </div>
     </div>`
   const find = (s) => root.querySelector(s)
@@ -192,7 +193,7 @@ export function openSummit(engine, town, title, onExit, notify) {
     b.type = 'button'
     b.dataset.trip = 'walk' + i
     b.style.left = (100 * s.d) / route.length + '%'
-    b.setAttribute('aria-label', '走到' + s.name)
+    b.setAttribute('aria-label', tr('走到{0}', s.name))
     track.append(b)
     return b
   })
@@ -213,53 +214,77 @@ export function openSummit(engine, town, title, onExit, notify) {
     const here = stops[stop]
     const target = stops.find((s) => s.d === auto) || next(along)
     const count = stops.filter((_, i) => mask & (1 << i)).length
-    label(summary, riding ? scene : here && !moving ? title + ' · ' + here.name : '雪岭步道 · ' + title)
+    label(summary, riding ? scene : here && !moving ? title + ' · ' + here.name : tr('雪岭步道 · ') + title)
     root.classList.toggle('framing', !riding && !!here && !moving)
     cmd('side').hidden = riding || !third || !here || moving
     label(
       sub,
       riding
         ? done
-          ? '抵达山顶 · 四处经典机位'
-          : (fast ? '前往山顶' : paused ? '已停靠观景' : '上行') +
+          ? tr('抵达山顶 · 四处经典机位')
+          : (fast ? tr('前往山顶') : paused ? tr('已停靠观景') : tr('上行')) +
             '　' +
             Math.round(progress * 100) +
             '%　·　' +
             Math.ceil(
               fast ? Math.min(4.2, 0.42 + (1 - fast.start) * 5.2) - fast.time : rideSeconds - elapsed
             ) +
-            ' 秒'
+            tr(' 秒')
         : (moving || !here) && target
-          ? target.name + '　' + Math.ceil(Math.abs(target.d - d)) + ' 米　·　已拍 ' + count + '/4'
-          : '机位 ' + (stop + 1) + ' / 4　·　已拍 ' + count + ' 处'
+          ? tr('{0}　{1} 米　·　已拍 {2}/4', target.name, Math.ceil(Math.abs(target.d - d)), count)
+          : tr('机位 {0} / 4　·　已拍 {1} 处', stop + 1, count)
     )
     label(
       cmd('switch'),
       riding
         ? outside
-          ? '车内'
-          : '全景'
+          ? tr('车内')
+          : tr('全景')
         : here && !moving
           ? third
-            ? '纯景'
-            : '合影'
+            ? tr('纯景')
+            : tr('合影')
           : third
-            ? '第一人称'
-            : '第三人称'
+            ? tr('第一人称')
+            : tr('第三人称')
     )
     label(
       cmd('prev'),
-      riding ? (done ? '再乘一次' : paused ? '继续' : '暂停') : next(-1) ? '上一处' : '坐缆车'
+      riding
+        ? done
+          ? tr('再乘一次')
+          : paused
+            ? tr('继续')
+            : tr('暂停')
+        : next(-1)
+          ? tr('上一处')
+          : tr('坐缆车')
     )
     cmd('next').disabled = !!fast
     cmd('prev').disabled = !!fast
     label(
       cmd('next'),
-      riding ? (fast ? '即将抵达' : '下车徒步') : moving ? '停下' : next(1) ? '走到下一处' : '结束行程'
+      riding
+        ? fast
+          ? tr('即将抵达')
+          : tr('下车徒步')
+        : moving
+          ? tr('停下')
+          : next(1)
+            ? tr('走到下一处')
+            : tr('结束行程')
     )
     label(
       cmd('align').querySelector('span'),
-      riding ? (guide ? '看小镇' : '看主峰') : here ? (stop === 3 ? '复刻开场' : '对准机位') : '看前方'
+      riding
+        ? guide
+          ? tr('看小镇')
+          : tr('看主峰')
+        : here
+          ? stop === 3
+            ? tr('复刻开场')
+            : tr('对准机位')
+          : tr('看前方')
     )
     label(find('.s-lens output'), (66 / fov).toFixed(1).replace('.0', '') + '×')
     cmd('zoomIn').disabled = fov <= minFov()
@@ -267,10 +292,10 @@ export function openSummit(engine, town, title, onExit, notify) {
     if (riding) {
       hint(
         done
-          ? '已到山顶，点「下车徒步」去找四个机位。'
+          ? tr('已到山顶，点「下车徒步」去找四个机位。')
           : rideHint > 0
             ? hometown[town]
-            : '拖动环顾　·　轻点画面收起操作栏'
+            : tr('拖动环顾　·　轻点画面收起操作栏')
       )
     } else {
       const at = Math.round((1000 * d) / route.length) / 10 + '%'
@@ -288,21 +313,21 @@ export function openSummit(engine, town, title, onExit, notify) {
           : matched
             ? mask & (1 << stop)
               ? count === 4
-                ? '四处机位已集齐，随时可以重拍。'
-                : '这处机位已收集，可以继续拍照。'
+                ? tr('四处机位已集齐，随时可以重拍。')
+                : tr('这处机位已收集，可以继续拍照。')
               : stop === 3
-                ? '开场构图已对齐，按快门留下小镇全景。'
-                : '已对齐「' + here.name + '」，按快门收集机位。'
+                ? tr('开场构图已对齐，按快门留下小镇全景。')
+                : tr('已对齐「{0}」，按快门收集机位。', here.name)
             : third && here && !moving
-              ? '点「换边」调整站位，切回纯景可打卡'
+              ? tr('点「换边」调整站位，切回纯景可打卡')
               : moving
-                ? '拖动环顾　·　点「停下」自由取景'
+                ? tr('拖动环顾　·　点「停下」自由取景')
                 : here
                   ? stop === 3
-                    ? '点「复刻开场」，还原进镇前的第一眼。'
-                    : '点「对准机位」取景，或拖动寻找自己的角度。'
-                  : (matchMedia('(pointer: coarse)').matches ? '拖动摇杆徒步' : '按 W / S 徒步') +
-                    '，或点上方路标前往机位。'
+                    ? tr('点「复刻开场」，还原进镇前的第一眼。')
+                    : tr('点「对准机位」取景，或拖动寻找自己的角度。')
+                  : (matchMedia('(pointer: coarse)').matches ? tr('拖动摇杆徒步') : tr('按 W / S 徒步')) +
+                    tr('，或点上方路标前往机位。')
       )
     }
     cmd('photo').classList.toggle('s-ready', matched)
@@ -412,7 +437,7 @@ export function openSummit(engine, town, title, onExit, notify) {
     try {
       const image = canvas.toDataURL('image/jpeg', 0.95)
       if (!image.startsWith('data:image/')) throw Error()
-      const place = riding ? '雪山缆车' : i < 0 ? '山脊步道' : stops[i].name
+      const place = riding ? tr('雪山缆车') : i < 0 ? tr('山脊步道') : stops[i].name
       const name = title + ' · ' + place
       const filename = name + '-' + Date.now() + '.jpg'
       if (matched) mask = stamps(key, mask | (1 << i))
@@ -424,13 +449,13 @@ export function openSummit(engine, town, title, onExit, notify) {
       label(find('.s-caption strong'), name)
       label(
         find('.s-caption span'),
-        matched ? (mask === 15 ? '四处机位已集齐' : '经典机位已收集') : '自由取景'
+        matched ? (mask === 15 ? tr('四处机位已集齐') : tr('经典机位已收集')) : tr('自由取景')
       )
       print.hidden = false
       for (const node of root.children) if (node !== print) node.inert = true
       cmd('return').focus({ preventScroll: true })
     } catch {
-      notify('此浏览器无法导出照片，可以使用系统截屏。')
+      notify(tr('此浏览器无法导出照片，可以使用系统截屏。'))
     }
   }
   function resume() {
@@ -449,7 +474,7 @@ export function openSummit(engine, town, title, onExit, notify) {
     dispose(group)
     root.hidden = true
     root.replaceChildren()
-    root.setAttribute('aria-label', '小镇挑战')
+    root.setAttribute('aria-label', tr('小镇挑战'))
     world.classList.remove('in-winter')
     if (previous?.isConnected) previous.focus({ preventScroll: true })
     onExit()
@@ -714,7 +739,7 @@ export function openSummit(engine, town, title, onExit, notify) {
     } catch (error) {
       close()
       console.error(error)
-      notify('雪山观光已中断，已回到小镇。')
+      notify(tr('雪山观光已中断，已回到小镇。'))
     }
   }
   try {

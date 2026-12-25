@@ -1,11 +1,12 @@
 /** @file 自己屋里的衣柜。换外套、围巾和帽子，全部免费，点一下就换上并记住。 */
+import { tr } from './room-copy.js'
 
 import { coats, dressed, hats, scarves } from '../shared/look.js'
 import { ownLook, temporaryLook, wear } from '../world/closet.js'
 import { fitting } from './fitting.js'
 
 const css = (n) => '#' + n.toString(16).padStart(6, '0')
-const poses = { idle: '站着', walk: '走路', ski: '滑雪' }
+const poses = { idle: tr('站着'), walk: tr('走路'), ski: tr('滑雪') }
 const FUR = '#fff2d0'
 const both = (half) => half + '<g transform="matrix(-1 0 0 1 64 0)">' + half + '</g>'
 const crown = (c) => `<path d="M16 34Q16 14 32 14T48 34Z" fill="${c}"/>`
@@ -61,7 +62,7 @@ export function openWardrobe({ root, id, onLeave }) {
     Object.entries(list)
       .map(
         ([key, [name, color]]) =>
-          `<button type="button" data-part="${part}" data-key="${key}" aria-label="${name}" title="${name}"><span style="background:${css(color)}"></span></button>`
+          `<button type="button" data-part="${part}" data-key="${key}" aria-label="${tr(name)}" title="${tr(name)}"><span style="background:${css(color)}"></span></button>`
       )
       .join('')
   const group = (part, title, cls, items) =>
@@ -71,14 +72,14 @@ export function openWardrobe({ root, id, onLeave }) {
   // 点到空白处时焦点留在衣柜内，Esc 仍由它处理。
   panel.tabIndex = -1
   panel.innerHTML = `<div class="r-head">
-   <button type="button" class="r-back">‹ 回小屋</button>
-   <h2 id="closet-title">衣柜</h2><span class="closet-free">全部免费</span>
+   <button type="button" class="r-back">‹ ${tr('回小屋')}</button>
+   <h2 id="closet-title">${tr('衣柜')}</h2><span class="closet-free">${tr('全部免费')}</span>
   </div>
   <div class="closet-main">
    <div class="closet-mirror">
-    <canvas tabindex="0" role="img" aria-label="当前搭配的预览，按左右方向键转动"></canvas>
-    <p class="closet-blank" hidden>暂时无法显示预览，你仍然可以换装。</p>
-    <div class="closet-poses" role="group" aria-label="预览姿态">
+    <canvas tabindex="0" role="img" aria-label="${tr('当前搭配的预览，按左右方向键转动')}"></canvas>
+    <p class="closet-blank" hidden>${tr('暂时无法显示预览，你仍然可以换装。')}</p>
+    <div class="closet-poses" role="group" aria-label="${tr('预览姿态')}">
      ${Object.entries(poses)
        .map(
          ([key, name], i) =>
@@ -88,16 +89,16 @@ export function openWardrobe({ root, id, onLeave }) {
     </div>
    </div>
    <div class="closet-choices">
-    ${group('coat', '外套颜色', 'closet-dots', dots('coat', coats))}
-    ${group('scarf', '围巾颜色', 'closet-dots', dots('scarf', scarves))}
+    ${group('coat', tr('外套颜色'), 'closet-dots', dots('coat', coats))}
+    ${group('scarf', tr('围巾颜色'), 'closet-dots', dots('scarf', scarves))}
     ${group(
       'hat',
-      '帽子样式',
+      tr('帽子样式'),
       'closet-hats',
       Object.entries(hats)
         .map(
           ([key, name]) =>
-            `<button type="button" data-part="hat" data-key="${key}"><span></span>${name}</button>`
+            `<button type="button" data-part="hat" data-key="${key}"><span></span>${tr(name)}</button>`
         )
         .join('')
     )}
@@ -115,13 +116,13 @@ export function openWardrobe({ root, id, onLeave }) {
     open = true
   function paint() {
     el('.closet-tip').textContent = temporaryLook()
-      ? '已换上，但浏览器未能保存。刷新后这次搭配会丢失。'
+      ? tr('已换上，但浏览器未能保存。刷新后这次搭配会丢失。')
       : ownLook()
-        ? '搭配已保存在这个浏览器里。同镇的旅人也能看到。'
-        : '点一下就会换上。同镇的旅人也能看到。'
+        ? tr('搭配已保存在这个浏览器里。同镇的旅人也能看到。')
+        : tr('点一下就会换上。同镇的旅人也能看到。')
     mirror?.refresh()
     const names = { coat: coats[look.coat][0], scarf: scarves[look.scarf][0], hat: hats[look.hat] }
-    for (const [part, name] of Object.entries(names)) el(`[data-name="${part}"]`).textContent = name
+    for (const [part, name] of Object.entries(names)) el(`[data-name="${part}"]`).textContent = tr(name)
     for (const button of panel.querySelectorAll('[data-part]')) {
       const { part, key } = button.dataset
       button.setAttribute('aria-pressed', look[part] === key)

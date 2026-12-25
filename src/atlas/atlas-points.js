@@ -1,5 +1,7 @@
 /** @file 把小镇布局、点灯状态与实时旅人位置整理成导览目的地。 */
 
+import { t as tr } from '../i18n.js'
+
 import { districts } from '../world/districts.js'
 import { doorAt } from '../world/paths.js'
 import { outings } from '../world/terrain.js'
@@ -11,12 +13,48 @@ import { nickname } from '../world/visitors.js'
  * @type {string[]}
  */
 export const lodgeNotes = [
-  '三角木屋 · 雪松山景',
-  '铜顶角塔 · 鹿角金厅',
-  '石砌城堡 · 泉水拱廊',
-  '玻璃穹顶 · 冬日花房',
-  '错层露台 · 林海全景',
-  '姜饼糖屋 · 圆窗雪橇',
+  tr(
+    '三角木屋 · 雪松山景',
+    'A-frame · Cedar views',
+    'A-Haus · Zedernblick',
+    'Chalet en A · Vue sur les cèdres',
+    'Chalet a A · Vista sui cedri'
+  ),
+  tr(
+    '铜顶角塔 · 鹿角金厅',
+    'Copper turret · Antler hall',
+    'Kupferturm · Geweihsaal',
+    'Tourelle en cuivre · Salle aux bois',
+    'Torre di rame · Sala dei cervi'
+  ),
+  tr(
+    '石砌城堡 · 泉水拱廊',
+    'Stone castle · Spring arcade',
+    'Steinburg · Quellengang',
+    'Château en pierre · Galerie de la source',
+    'Castello · Portico della fonte'
+  ),
+  tr(
+    '玻璃穹顶 · 冬日花房',
+    'Glass dome · Winter garden',
+    'Glaskuppel · Wintergarten',
+    'Dôme vitré · Jardin d’hiver',
+    'Cupola di vetro · Giardino d’inverno'
+  ),
+  tr(
+    '错层露台 · 林海全景',
+    'Split terraces · Forest views',
+    'Stufenterrasse · Waldblick',
+    'Terrasses · Vue sur la forêt',
+    'Terrazze · Vista sul bosco'
+  ),
+  tr(
+    '姜饼糖屋 · 圆窗雪橇',
+    'Gingerbread · Sleigh and portholes',
+    'Lebkuchen · Schlitten und Rundfenster',
+    'Pain d’épices · Traîneau et hublots',
+    'Pan di zenzero · Slitta e oblò'
+  ),
 ]
 
 /**
@@ -33,16 +71,48 @@ export function destinations(t, homes, me, lit) {
   const spots = [
     {
       id: 'plaza',
-      name: '钟楼广场',
-      note: '走近钟楼，点钟面看烟花',
+      name: tr('钟楼广场', 'Clock Square', 'Uhrturmplatz', 'Place du clocher', 'Piazza del campanile'),
+      note: tr(
+        '走近钟楼，点钟面看烟花',
+        'Approach the tower and tap the clock for fireworks',
+        'Geh zum Turm und tippe auf die Uhr fürs Feuerwerk',
+        'Approche du clocher et touche l’horloge pour le feu d’artifice',
+        'Avvicinati e tocca l’orologio per i fuochi'
+      ),
       at: d.square,
       icon: 'tower',
       label: [500, 305],
     },
     {
       id: 'explore',
-      name: ['可可市集', '河灯石桥', '月光冰场'][t],
-      note: ['尝一杯冒着热气的巧克力', '驾舟救灯，或在桥上放河灯', '挑战冰壶，或和企鹅一起滑冰'][t],
+      name: [
+        tr('可可市集', 'Cocoa market', 'Kakaomarkt', 'Marché au cacao', 'Mercato del cacao'),
+        tr('河灯石桥', 'Lantern bridge', 'Laternenbrücke', 'Pont des lanternes', 'Ponte delle lanterne'),
+        tr('月光冰场', 'Moonlit rink', 'Mondeisbahn', 'Patinoire lunaire', 'Pista al chiaro di luna'),
+      ][t],
+      note: [
+        tr(
+          '尝一杯冒着热气的巧克力',
+          'Try a hot chocolate',
+          'Heiße Schokolade probieren',
+          'Goûte un chocolat chaud',
+          'Gusta una cioccolata calda'
+        ),
+        tr(
+          '驾舟救灯，或在桥上放河灯',
+          'Rescue lanterns or launch one from the bridge',
+          'Laternen retten oder von der Brücke ins Wasser setzen',
+          'Sauve des lanternes ou dépose-en une depuis le pont',
+          'Salva le lanterne o lasciane una dal ponte'
+        ),
+        tr(
+          '挑战冰壶，或和企鹅一起滑冰',
+          'Play curling or skate with penguins',
+          'Curling spielen oder mit Pinguinen Eislaufen',
+          'Joue au curling ou patine avec les manchots',
+          'Gioca a curling o pattina con i pinguini'
+        ),
+      ][t],
       at: d.spot,
       icon: ['cup', 'lamp', 'ice'][t],
       label: [
@@ -78,9 +148,13 @@ export function destinations(t, homes, me, lit) {
       name: homes[i],
       icon: 'home',
       own,
-      note: lodgeNotes[i] + ' · 亮灯 ' + count + '/4',
-      badge: own ? '我家' : count + '/4',
-      verb: '走到门口',
+      note:
+        lodgeNotes[i] +
+        tr(' · 亮灯 ', ' · Lit ', ' · Beleuchtet ', ' · Éclairées ', ' · Accese ') +
+        count +
+        '/4',
+      badge: own ? tr('我家', 'Home', 'Zuhause', 'Chez moi', 'Casa') : count + '/4',
+      verb: tr('走到门口', 'To the door', 'Zur Tür', 'À la porte', 'Alla porta'),
     }
   })
   const snow = guides.map(({ x, z, name, role, at }, i) => ({
@@ -89,8 +163,18 @@ export function destinations(t, homes, me, lit) {
     at,
     pin: [x, z],
     icon: 'snow',
-    note: role + '雪人 · ' + ['小镇入口', '钟楼广场', '面包坊街', '雪岭车站', '雪场入口', '东巷花园'][i],
-    verb: '去找' + name,
+    note:
+      role +
+      tr('雪人 · ', ' · ', ' · ', ' · ', ' · ') +
+      [
+        tr('小镇入口', 'Town entrance', 'Ortseingang', 'Entrée du village', 'Ingresso'),
+        tr('钟楼广场', 'Clock Square', 'Uhrturmplatz', 'Place du clocher', 'Piazza del campanile'),
+        outings[0].name,
+        outings[2].name,
+        outings[3].name,
+        outings[1].name,
+      ][i],
+    verb: tr('去找', 'Find ', 'Zu ', 'Voir ', 'Trova ') + name,
   }))
   return [spots, lodges, snow]
 }
@@ -114,8 +198,34 @@ export function travelers(people, meetSpot) {
       at,
       pin: skiing && p.z < -112 ? [0, -112] : [p.x, p.z],
       icon: 'person',
-      note: skiing ? '正在滑雪 · 前往山顶看台' : close ? '已经在附近，可以直接送礼' : '前往旅人最近的位置',
-      verb: skiing ? '去看台' : close ? '送礼物' : '去碰面',
+      note: skiing
+        ? tr(
+            '正在滑雪 · 前往山顶看台',
+            'Skiing · Go to the summit lookout',
+            'Auf der Piste · Zur Bergtribüne',
+            'Sur les pistes · Au belvédère',
+            'In pista · Vai al belvedere'
+          )
+        : close
+          ? tr(
+              '已经在附近，可以直接送礼',
+              'Close enough to give a gift',
+              'Nah genug für ein Geschenk',
+              'À portée de cadeau',
+              'Abbastanza vicino per un regalo'
+            )
+          : tr(
+              '前往旅人最近的位置',
+              'Go to their last location',
+              'Zur letzten Position',
+              'Aller au dernier emplacement',
+              'Vai all’ultima posizione'
+            ),
+      verb: skiing
+        ? tr('去看台', 'Watch', 'Zuschauen', 'Observer', 'Guarda')
+        : close
+          ? tr('送礼物', 'Gift', 'Schenken', 'Offrir', 'Regala')
+          : tr('去碰面', 'Meet', 'Treffen', 'Rejoindre', 'Incontra'),
       cmd: close ? 'gift:' + id : 'meet:' + id,
     }
   })

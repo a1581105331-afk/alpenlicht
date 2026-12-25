@@ -1,5 +1,7 @@
 /** @file 地面高程、步行边界和导览路线的共享定义。 */
 
+import { t as tr } from '../i18n.js'
+
 import { course } from '../shared/ski.js'
 const ease = (v) => {
   const k = Math.max(0, Math.min(1, v))
@@ -55,10 +57,80 @@ export function districtBounds(x, z) {
  * @type {Object[]}
  */
 export const outings = [
-  { name: '面包坊街', at: [-29, -13], yaw: 1.92, pitch: 0.155, desc: '西街 · 木屋橱窗' },
-  { name: '东巷花园', at: [30, 27], yaw: -1.57, desc: '东街 · 雪人和长椅' },
-  { name: '雪岭车站', at: [0, 52], yaw: Math.PI, desc: '南站 · 等一班红色列车' },
-  { name: '雪场入口', at: [0, -36], yaw: 0, pitch: 0.18, desc: '北街 · 看跳台赛道' },
-  { name: '山顶看台', at: [10, -106], yaw: 2.98, pitch: -0.29, desc: '沿栈道上山，俯瞰整个镇子' },
-  { name: '雪具店', at: [28, -1], yaw: -0.7, pitch: 0.22, desc: '东街 · 从橱窗望向山腰旅店' },
+  {
+    name: tr('面包坊街', 'Baker Street', 'Bäckergasse', 'Rue du Four', 'Via del forno'),
+    at: [-29, -13],
+    yaw: 1.92,
+    pitch: 0.155,
+    desc: tr(
+      '西街 · 木屋橱窗',
+      'West · Chalet windows',
+      'Westen · Schaufenster',
+      'Ouest · Vitrines des chalets',
+      'Ovest · Vetrine degli chalet'
+    ),
+  },
+  {
+    name: tr('东巷花园', 'East Garden', 'Ostgarten', 'Jardin de l’Est', 'Giardino est'),
+    at: [30, 27],
+    yaw: -1.57,
+    desc: tr(
+      '东街 · 雪人和长椅',
+      'East · Snowman and bench',
+      'Osten · Schneemann und Bank',
+      'Est · Bonhomme de neige et banc',
+      'Est · Pupazzo e panchina'
+    ),
+  },
+  {
+    name: tr('雪岭车站', 'Alpine station', 'Bergbahnhof', 'Gare alpine', 'Stazione alpina'),
+    at: [0, 52],
+    yaw: Math.PI,
+    desc: tr(
+      '南站 · 等一班红色列车',
+      'South · Wait for the red train',
+      'Süden · Auf den roten Zug warten',
+      'Sud · Attends le train rouge',
+      'Sud · Aspetta il treno rosso'
+    ),
+  },
+  {
+    name: tr('雪场入口', 'Ski area', 'Skigebiet', 'Pistes', 'Piste'),
+    at: [0, -36],
+    yaw: 0,
+    pitch: 0.18,
+    desc: tr(
+      '北街 · 看跳台赛道',
+      'North · See the ski jumps',
+      'Norden · Blick auf die Schanzen',
+      'Nord · Vue sur les tremplins',
+      'Nord · Vista sui trampolini'
+    ),
+  },
+  {
+    name: tr('山顶看台', 'Summit lookout', 'Bergtribüne', 'Belvédère', 'Belvedere'),
+    at: [10, -106],
+    yaw: 2.98,
+    pitch: -0.29,
+    desc: tr(
+      '沿栈道上山，俯瞰整个镇子',
+      'Hike up for a view over town',
+      'Auf dem Steg zum Panoramablick',
+      'Monte par la passerelle pour admirer le village',
+      'Sali sulla passerella per ammirare il paese'
+    ),
+  },
+  {
+    name: tr('雪具店', 'Ski shop', 'Skiladen', 'Ski-shop', 'Negozio di sci'),
+    at: [28, -1],
+    yaw: -0.7,
+    pitch: 0.22,
+    desc: tr(
+      '东街 · 从橱窗望向山腰旅店',
+      'East · Hillside hotels seen from the shop',
+      'Osten · Blick vom Laden auf die Berghotels',
+      'Est · Vue sur les hôtels depuis la boutique',
+      'Est · Vista sugli alberghi dal negozio'
+    ),
+  },
 ]

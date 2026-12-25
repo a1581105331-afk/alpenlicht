@@ -1,16 +1,42 @@
 /** @file 从当前场景选择一首配乐。只解码当前曲目，换场时短暂保留上一首做淡出。 */
 
+import { t as tr } from './i18n.js'
+
 const preference = 'alpen.music.v1'
 const normalVolume = 0.38
 const fade = 1.4
 const titles = {
-  summit: '钟楼初雪',
-  valley: '霞谷灯影',
-  pines: '松林月色',
-  cabin: '炉边可可',
-  ski: '飞过雪脊',
-  river: '七桥逐灯',
-  curl: '冰面弧线',
+  summit: tr(
+    '钟楼初雪',
+    'First Snow at the Tower',
+    'Erster Schnee am Turm',
+    'Première neige au clocher',
+    'Prima neve al campanile'
+  ),
+  valley: tr('霞谷灯影', 'Valley Lights', 'Lichter im Tal', 'Lueurs de la vallée', 'Luci nella valle'),
+  pines: tr(
+    '松林月色',
+    'Moonlit Pines',
+    'Kiefern im Mondlicht',
+    'Pins au clair de lune',
+    'Pini al chiaro di luna'
+  ),
+  cabin: tr(
+    '炉边可可',
+    'Fireside Cocoa',
+    'Kakao am Kamin',
+    'Chocolat au coin du feu',
+    'Cioccolata al camino'
+  ),
+  ski: tr('飞过雪脊', 'Over the Ridge', 'Über den Grat', 'Par-delà la crête', 'Oltre la cresta'),
+  river: tr(
+    '七桥逐灯',
+    'Lanterns at Seven Bridges',
+    'Lichter an sieben Brücken',
+    'Lanternes des sept ponts',
+    'Lanterne dei sette ponti'
+  ),
+  curl: tr('冰面弧线', 'Arcs on Ice', 'Kurven auf dem Eis', 'Courbes sur glace', 'Curve sul ghiaccio'),
 }
 
 // 低采样率可减少常驻内存。部分浏览器只接受输出设备的默认采样率。
@@ -135,7 +161,16 @@ export function createPlayer({
     pending = job
     try {
       const response = await request(tracks[key], { signal: job.signal })
-      if (!response.ok) throw new Error('无法读取场景配乐')
+      if (!response.ok)
+        throw new Error(
+          tr(
+            '无法读取场景配乐',
+            'Music unavailable',
+            'Musik nicht verfügbar',
+            'Musique indisponible',
+            'Musica non disponibile'
+          )
+        )
       const bytes = await response.arrayBuffer()
       if (pending !== job) return
       const buffer = await context.decodeAudioData(bytes)

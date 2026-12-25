@@ -247,6 +247,50 @@
         <div class="keys">WASD 移动　·　拖动环顾　·　点雪路行走</div>
       </div>
       <aside id="parcel" hidden></aside>
+      <div id="villageTools">
+        <label class="glass languagePicker">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            fill="none"
+            stroke-width="1.6"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="9.4" />
+            <ellipse cx="12" cy="12" rx="4.3" ry="9.4" />
+            <path d="M3 9h18M3 15h18" />
+          </svg>
+          <span id="languageCode">中文</span>
+          <select id="language" aria-label="语言"></select>
+        </label>
+        <button
+          id="openChat"
+          class="glass"
+          aria-controls="townChat"
+          aria-haspopup="dialog"
+          aria-label="同镇聊天"
+        >
+          <svg
+            width="21"
+            height="21"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path
+              d="M6 18.5a8.4 8.4 0 0 1-3.7-7C2.3 6.3 6.6 3 12 3s9.7 3.3 9.7 8.5S17.4 20 12 20c-1 0-2-.1-2.9-.4L4 21.5Z"
+            />
+            <path d="M8 11.5h.1m3.9 0h.1m3.9 0h.1" stroke-width="2.4" />
+          </svg>
+          <span id="unreadChat" hidden></span>
+        </button>
+      </div>
       <button id="help" class="glass" data-go="help" aria-label="漫游提示">?</button>
       <section id="winter" aria-label="小镇挑战" tabindex="-1" hidden></section>
     </main>

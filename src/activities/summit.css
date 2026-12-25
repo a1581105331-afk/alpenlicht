@@ -532,3 +532,91 @@
     display: none;
   }
 }
+
+/* 长地名在标题栏内换行，与进度路标和音乐按钮保持距离。 */
+html:not(:lang(zh)) .s-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+html:not(:lang(zh)) .s-title strong {
+  letter-spacing: 0;
+}
+html:not(:lang(zh)) .s-lens [data-trip='side'] {
+  padding: 6px;
+  max-width: 85px;
+}
+html:not(:lang(zh)) .s-top {
+  max-width: calc(100% - 2 * var(--edge) - 100px);
+}
+html:not(:lang(zh)) .s-top button,
+html:not(:lang(zh)) .s-actions [data-trip='photo'] {
+  flex-shrink: 0;
+}
+@media (min-width: 921px) and (min-height: 471px) {
+  html:not(:lang(zh)) #winter.summit .s-heading {
+    left: auto;
+    right: calc(var(--edge) + 105px);
+    transform: none;
+    width: min(30vw, 350px);
+  }
+  html:not(:lang(zh)) #winter.summit .s-top {
+    max-width: calc(100% - min(30vw, 350px) - 130px - 2 * var(--edge));
+  }
+  html:not(:lang(zh)) #winter.summit.framing .s-tip {
+    max-width: calc(50vw - 305px);
+  }
+}
+@media (max-width: 650px), (max-height: 470px) {
+  html:not(:lang(zh)) .s-actions button:not([data-trip='photo']) {
+    padding: 6px 8px;
+    gap: 3px;
+    white-space: normal;
+    font-size: 12px;
+    line-height: 1.14;
+  }
+  html:not(:lang(zh)) .s-actions [data-trip='align'] svg {
+    display: none;
+  }
+  html:not(:lang(zh)) .s-title strong {
+    display: block;
+    font-size: 13px;
+  }
+  html:not(:lang(zh)) .s-title small {
+    font-size: 11px;
+  }
+}
+@media (max-width: 560px) {
+  html:not(:lang(zh)) .s-heading {
+    top: calc(var(--top) + 73px);
+  }
+  html:not(:lang(zh)) .s-options > * {
+    white-space: normal;
+    padding: 6px 8px;
+    font-size: 13px;
+    text-align: center;
+  }
+  html:not(:lang(zh)) .s-print img {
+    max-width: calc(100vw - 54px);
+  }
+}
+@media (max-height: 470px) and (min-width: 651px) {
+  html:not(:lang(zh)) #winter.summit .s-top {
+    max-width: calc(100% - 356px - 2 * var(--edge));
+  }
+}
+@media (max-width: 380px) {
+  html:not(:lang(zh)) .s-actions {
+    gap: 4px;
+    padding: 0 5px;
+  }
+  html:not(:lang(zh)) .s-actions button:not([data-trip='photo']) {
+    font-size: 11px;
+    padding: 5px;
+  }
+  html:not(:lang(zh)) .s-top {
+    max-width: calc(100% - 2 * var(--edge) - 80px);
+  }
+  html:not(:lang(zh)) .s-title strong {
+    font-size: 12px;
+  }
+}

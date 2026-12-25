@@ -5,6 +5,7 @@
 !server/
 server/*
 !server/*.mjs
+!server/languages.dat
 
 !src/
 src/*
