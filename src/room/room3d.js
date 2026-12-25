@@ -1,0 +1,398 @@
+/** @file 可以走动的 3D 小屋。按需加载，自带渲染器，离开时释放全部显存。 */
+
+import * as T from 'three'
+import { visitors } from '../world/visitors.js'
+import { chaseCamera, dragPitch, BODY } from '../world/camera.js'
+import { thirdPerson, chooseView } from '../world/view.js'
+import { drawShell } from './room-shell.js'
+import { SPACE, roomPaths, blockedWalls } from './room-space.js'
+import { paint, textureOf, buildCards } from './room-cards.js'
+
+const TURN = 1.65,
+  WALK = 2.7,
+  STROLL = 3.1,
+  MOVES = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']
+const NIGHT = new T.Color(0x0c1a30)
+const nearAngle = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
+
+// 五面墙和地面。墙面始终按半透明材质绘制，镜头退到墙外时只需调整不透明度。
+async function buildShell(theme, building) {
+  const { width: w, height: h, depth: d } = SPACE,
+    art = drawShell(theme, building)
+  const sheets = await Promise.all(
+    [
+      ['back', w, h, 2],
+      ['front', w, h, 1.5],
+      ['side', d, h, 1.5],
+      ['ceiling', w, d, 1],
+      ['floor', w, d, 2],
+    ].map(async ([name, x, y, k]) => [name, textureOf(await paint(art[name], x * 100 * k, y * 100 * k))])
+  )
+  const maps = Object.fromEntries(sheets),
+    group = new T.Group(),
+    walls = []
+  const plane = (map, x, y, at, turn, name) => {
+    const material = new T.MeshBasicMaterial({
+      map,
+      side: T.DoubleSide,
+      transparent: !!name,
+      forceSinglePass: true,
+    })
+    const mesh = new T.Mesh(new T.PlaneGeometry(x, y), material)
+    mesh.position.set(...at)
+    mesh.rotation.set(...turn)
+    if (name) walls.push({ name, mesh, material, level: 1 })
+    group.add(mesh)
+  }
+  const r = Math.PI / 2
+  plane(maps.floor, w, d, [0, 0, 0], [-r, 0, 0])
+  plane(maps.ceiling, w, d, [0, h, 0], [r, 0, 0], 'ceiling')
+  plane(maps.back, w, h, [0, h / 2, -d / 2], [0, 0, 0], 'back')
+  plane(maps.front, w, h, [0, h / 2, d / 2], [0, 2 * r, 0], 'front')
+  plane(maps.side, d, h, [-w / 2, h / 2, 0], [0, r, 0], 'left')
+  plane(maps.side, d, h, [w / 2, h / 2, 0], [0, -r, 0], 'right')
+  return { group, walls }
+}
+
+// 镜头退到墙外时看得到的雪地，向四周渐渐没入夜色。
+function snowfield() {
+  const disk = new T.CircleGeometry(15, 40),
+    near = new T.Color(0x7690b4),
+    color = []
+  for (let i = 0; i < disk.attributes.position.count; i++) color.push(...(i ? NIGHT : near).toArray())
+  disk.setAttribute('color', new T.Float32BufferAttribute(color, 3))
+  const mesh = new T.Mesh(disk, new T.MeshBasicMaterial({ vertexColors: true }))
+  mesh.rotation.x = -Math.PI / 2
+  mesh.position.y = -0.06
+  return mesh
+}
+
+function release(scene) {
+  scene.traverse((o) => {
+    o.geometry?.dispose()
+    if (o.isInstancedMesh) o.dispose()
+    if (!o.material) return
+    o.material.map?.dispose()
+    o.material.dispose()
+  })
+}
+
+/**
+ * 在给定的界面里搭起房间并开始漫游。
+ * @param {Object} options 房间数据、界面元素和回调。
+ * @param {HTMLElement} options.stage 包含画布、摇杆、视角按钮和提示的界面。
+ * @param {Object[]} options.pieces 摆件列表，字段见 buildCards。
+ * @param {number} options.theme 配色主题编号。
+ * @param {number} options.building 楼栋编号。
+ * @param {string} options.id 玩家的临时旅人标识，决定外套颜色，与街上一致。
+ * @param {function(string):void} options.onBreak 显卡中断等原因无法继续时调用。
+ * @returns {Promise<function():void>} 离开房间时调用，停止渲染并释放资源。
+ * @throws {Error} 浏览器无法使用 WebGL，或墙面插画读取失败。
+ */
+export async function walkRoom({ stage, pieces, theme, building, id, onBreak }) {
+  const canvas = stage.querySelector('canvas'),
+    stick = stage.querySelector('.walk-stick'),
+    toggle = stage.querySelector('.walk-view'),
+    hint = stage.querySelector('.walk-hint')
+  const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+  const scene = new T.Scene(),
+    cam = new T.PerspectiveCamera(65, 1, 0.1, 60)
+  scene.background = NIGHT
+  let shell, cards
+  try {
+    ;[shell, cards] = await Promise.all([buildShell(theme, building), buildCards(pieces)])
+  } catch (error) {
+    // 立刻归还显卡资源，之后街景还要继续使用。
+    renderer.dispose()
+    renderer.forceContextLoss()
+    throw error
+  }
+  scene.add(snowfield(), shell.group, cards.group, new T.HemisphereLight(0xfff0dc, 0xb0765c, 2.1))
+  const lamp = new T.DirectionalLight(0xffdcb0, 1.5)
+  lamp.position.set(2.5, 5, 4)
+  scene.add(lamp)
+  const marker = new T.Mesh(
+    new T.RingGeometry(0.17, 0.215, 40),
+    new T.MeshBasicMaterial({ color: 0xffdc8d, transparent: true, depthWrite: false })
+  )
+  marker.rotation.x = -Math.PI / 2
+  marker.position.y = 0.045
+  marker.visible = false
+  scene.add(marker)
+
+  const people = visitors(scene, () => 0, []),
+    paths = roomPaths(cards.spots),
+    chase = chaseCamera(),
+    ray = new T.Raycaster(),
+    reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const keys = new Set(),
+    self = { id, x: 0, z: 0, yaw: 0, action: 'idle' },
+    person = { x: 0, z: 0 },
+    stop = new AbortController(),
+    { signal } = stop
+  let [px, pz] = paths.start,
+    heading = 0,
+    lift = -0.06,
+    route = [],
+    arrive = null,
+    joy = [0, 0],
+    held = null,
+    pointer = null,
+    settle = true,
+    detail = 1.5,
+    frames = 0,
+    elapsed = 0,
+    lastT = 0,
+    time = 0,
+    raf = 0
+
+  function resize() {
+    const { clientWidth: w, clientHeight: h } = canvas
+    if (!w || !h) return
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, detail, Math.sqrt(2300000 / (w * h))))
+    renderer.setSize(w, h, false)
+    cam.aspect = w / h
+    cam.fov = 65 + (cam.aspect < 0.9 ? 8 : 0)
+    cam.updateProjectionMatrix()
+  }
+  function halt() {
+    route = []
+    arrive = null
+    marker.visible = false
+  }
+  function letGo() {
+    keys.clear()
+    joy = [0, 0]
+    held = pointer = null
+    stick.firstElementChild.style.transform = ''
+  }
+  function paintView() {
+    const third = thirdPerson()
+    toggle.classList.toggle('live', third)
+    toggle.setAttribute('aria-pressed', third)
+  }
+  function switchView() {
+    chooseView(!thirdPerson())
+    if (reduce) settle = true
+    paintView()
+  }
+  function goTo(x, z, look) {
+    const to = paths.near(x, z)
+    route = Math.hypot(to[0] - px, to[1] - pz) < 0.12 ? [] : paths.route([px, pz], to)
+    arrive = look
+    marker.position.x = to[0]
+    marker.position.z = to[1]
+    marker.visible = route.length > 0
+    if (!route.length) look?.()
+  }
+  // 点摆件会走到它跟前看，点地面或墙会走到最近的空地。
+  function tap(x, y) {
+    const box = canvas.getBoundingClientRect()
+    ray.setFromCamera(
+      { x: (2 * (x - box.left)) / box.width - 1, y: 1 - (2 * (y - box.top)) / box.height },
+      cam
+    )
+    const spot = cards.pick(ray)
+    if (spot && spot.kind !== 'rug') {
+      const away = spot.kind === 'wall' ? 2 : 1.25 + spot.rise * 0.6
+      goTo(spot.x, spot.z + away, () => {
+        heading = Math.atan2(px - spot.x, pz - spot.z)
+        lift = Math.atan2(spot.y - 1.68, Math.hypot(px - spot.x, pz - spot.z)) * 0.6
+      })
+      return
+    }
+    const { origin: o, direction: v } = ray.ray
+    let far = v.y < 0 ? -o.y / v.y : Infinity
+    for (const [from, along, edge] of [
+      [o.x, v.x, SPACE.width / 2],
+      [o.z, v.z, SPACE.depth / 2],
+    ])
+      if (along) far = Math.min(far, (Math.sign(along) * edge - from) / along)
+    if (!(far > 0 && far < Infinity)) return
+    // 停在离墙一米左右的地方，第一人称时不会满眼都是墙板。
+    const keep = (n, edge) => Math.max(1 - edge, Math.min(edge - 1, n))
+    goTo(keep(o.x + v.x * far, SPACE.width / 2), keep(o.z + v.z * far, SPACE.depth / 2))
+  }
+
+  const on = (target, type, fn, options) => target.addEventListener(type, fn, { signal, ...options })
+  on(canvas, 'pointerdown', (e) => {
+    if (e.button !== 0 || pointer) return
+    canvas.setPointerCapture(e.pointerId)
+    pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, h: heading, p: lift, moved: false }
+  })
+  on(canvas, 'pointermove', (e) => {
+    if (pointer?.id !== e.pointerId) return
+    const dx = e.clientX - pointer.x,
+      dy = e.clientY - pointer.y
+    if (Math.hypot(dx, dy) > 4) pointer.moved = true
+    if (!pointer.moved) return
+    halt()
+    heading = pointer.h - dx * 0.0046
+    lift = dragPitch(pointer.p, dy, false)
+  })
+  on(canvas, 'pointerup', (e) => {
+    if (pointer?.id !== e.pointerId) return
+    if (!pointer.moved) tap(e.clientX, e.clientY)
+    pointer = null
+  })
+  on(canvas, 'pointercancel', () => (pointer = null))
+  const drive = (e) => {
+    if (held !== e.pointerId) return
+    const b = stick.getBoundingClientRect(),
+      x = e.clientX - b.left - b.width / 2,
+      y = e.clientY - b.top - b.height / 2
+    const d = Math.max(32, Math.hypot(x, y))
+    joy = [x / d, y / d]
+    stick.firstElementChild.style.transform = 'translate(' + joy[0] * 30 + 'px,' + joy[1] * 30 + 'px)'
+  }
+  on(stick, 'pointerdown', (e) => {
+    held = e.pointerId
+    stick.setPointerCapture(held)
+    drive(e)
+  })
+  on(stick, 'pointermove', drive)
+  for (const type of ['pointerup', 'lostpointercapture', 'pointercancel'])
+    on(stick, type, () => {
+      held = null
+      joy = [0, 0]
+      stick.firstElementChild.style.transform = ''
+    })
+  on(toggle, 'click', switchView)
+  // 焦点在界面内时按键不再传给平面编辑器，Tab 和 Esc 仍交给它处理焦点循环和返回。
+  function press(e) {
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
+    if (e.code === 'KeyV' && !e.repeat) switchView()
+    if (!MOVES.includes(e.code)) return
+    e.preventDefault()
+    keys.add(e.code)
+  }
+  on(stage, 'keydown', (e) => {
+    if (e.key === 'Tab' || e.key === 'Escape') return
+    e.stopPropagation()
+    press(e)
+  })
+  // 点过音乐按钮后焦点会回到页面，此时方向键和 V 键也应可用。
+  on(window, 'keydown', (e) => {
+    if (e.target === document.body) press(e)
+  })
+  on(window, 'keyup', (e) => keys.delete(e.code))
+  on(window, 'blur', letGo)
+  on(window, 'resize', resize)
+  on(document, 'visibilitychange', letGo)
+  on(canvas, 'webglcontextlost', (e) => {
+    e.preventDefault()
+    onBreak('3D 画面中断了，已换成平面小屋。')
+  })
+
+  function step(dt) {
+    const key = (a) => Number(keys.has(a))
+    heading += (key('ArrowLeft') - key('ArrowRight')) * dt * TURN
+    const r = key('KeyD') - key('KeyA') + joy[0],
+      f = key('KeyW') - key('KeyS') + key('ArrowUp') - key('ArrowDown') - joy[1]
+    let moving = false
+    if (Math.abs(f) + Math.abs(r) > 0.05) {
+      halt()
+      const m = (dt * WALK) / Math.max(1, Math.hypot(f, r)),
+        vx = (Math.cos(heading) * r - Math.sin(heading) * f) * m,
+        vz = (-Math.sin(heading) * r - Math.cos(heading) * f) * m
+      if (paths.open(px + vx, pz)) px += vx
+      if (paths.open(px, pz + vz)) pz += vz
+      moving = true
+    } else if (route.length) {
+      const [a, b] = route[0],
+        x = a - px,
+        z = b - pz,
+        m = Math.hypot(x, z)
+      const amount = Math.min(1, (dt * STROLL) / Math.max(m, 0.00001))
+      px += x * amount
+      pz += z * amount
+      if (m > 0.15) heading += nearAngle(heading, Math.atan2(-x, -z)) * Math.min(1, dt * 5)
+      moving = true
+      if (amount === 1) {
+        route.shift()
+        if (!route.length) {
+          const look = arrive
+          halt()
+          look?.()
+        }
+      }
+    }
+    if (moving) hint.classList.add('gone')
+    return moving
+  }
+  function render(ms) {
+    raf = requestAnimationFrame(render)
+    if (document.hidden) {
+      lastT = 0
+      return
+    }
+    const diff = ms - lastT
+    if (diff < 15) return
+    // 与街上相同，持续低帧率时才降低像素比。
+    if (lastT && diff < 300) {
+      frames++
+      elapsed += diff
+    }
+    if (elapsed > 2500) {
+      if ((frames * 1000) / elapsed < 24 && detail > 0.75) {
+        detail = Math.max(0.75, detail - 0.25)
+        resize()
+      }
+      elapsed = frames = 0
+    }
+    const dt = lastT ? Math.min(0.055, diff / 1000) : 1 / 60
+    lastT = ms
+    time += dt
+    const moving = step(dt)
+    // 镜头可以退到墙外，挡住视线的墙和立牌改为半透明，因此不需要避让。
+    const shot = chase.frame({
+      x: px,
+      y: 0,
+      z: pz,
+      yaw: heading,
+      lift,
+      third: thirdPerson(),
+      aiming: false,
+      far: 3.2,
+      free: () => true,
+      dt: settle ? Infinity : dt,
+    })
+    const bob = !reduce && !shot.reach && moving ? Math.sin(time * 10) * 0.02 : 0
+    cam.position.set(shot.x, shot.y + bob, shot.z)
+    cam.rotation.set(shot.pitch, heading, 0, 'YXZ')
+    const visible = shot.reach >= BODY,
+      k = settle || reduce ? 1 : 1 - Math.exp(-10 * dt),
+      blocked = blockedWalls(cam.position)
+    settle = false
+    let back = 1
+    for (const wall of shell.walls) {
+      const goal = visible && blocked[wall.name] ? 0.09 : 1
+      wall.level += (goal - wall.level) * k
+      if (Math.abs(goal - wall.level) < 0.01) wall.level = goal
+      wall.material.opacity = wall.level
+      wall.material.depthWrite = wall.level === 1
+      // 实心的墙最先画，变淡的墙最后盖上，透过它才能看到屋里的东西。
+      wall.mesh.renderOrder = wall.level === 1 ? -1 : 1
+      if (wall.name === 'back') back = wall.level
+    }
+    person.x = px
+    person.z = pz
+    cards.fade(k, back, cam.position, visible ? person : null)
+    self.x = px
+    self.z = pz
+    self.yaw = heading
+    self.action = moving ? 'walk' : 'idle'
+    people.draw(dt, reduce ? 1 : time, cam, visible ? self : null)
+    renderer.render(scene, cam)
+  }
+  paintView()
+  resize()
+  raf = requestAnimationFrame(render)
+  return () => {
+    cancelAnimationFrame(raf)
+    stop.abort()
+    release(scene)
+    renderer.dispose()
+    renderer.forceContextLoss()
+  }
+}

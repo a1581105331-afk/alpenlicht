@@ -91,9 +91,10 @@ function shadeGeometry() {
  *
  * @param {import('three').Scene} scene 当前小镇的场景。
  * @param {function(number,number):number} heightAt 根据 x、z 获取站立高度。
+ * @param {Object[]} [hosts=guides] 场景里的雪人向导，小屋室内没有向导时传入空数组。
  * @returns {{receive: Function, draw: Function, remote: Map}} 增量接收器、逐帧绘制器和当前旅人表。
  */
-export function visitors(scene, heightAt) {
+export function visitors(scene, heightAt, hosts = guides) {
   const material = new T.MeshLambertMaterial()
   function pool(geo, limit = 44 * 42, mat = material) {
     const m = new T.InstancedMesh(geo, mat, limit)
@@ -473,7 +474,7 @@ export function visitors(scene, heightAt) {
   }
   const carrot = pool(new T.ConeGeometry(1, 1, 10), 8),
     cap = pool(new T.CylinderGeometry(0.97, 1, 1, 18), 90)
-  const facing = guides.map(({ x, z, at }) => Math.atan2(x - at[0], z - at[1]))
+  const facing = hosts.map(({ x, z, at }) => Math.atan2(x - at[0], z - at[1]))
   // viewer 是走在街上的玩家本人。第三人称时雪人看向玩家，而不是玩家身后的镜头。
   function snowman(g, i, cam, time, dt, viewer) {
     const { x, z, at, tone: scarf, hat } = g
@@ -586,7 +587,7 @@ export function visitors(scene, heightAt) {
   function draw(dt, time, cam, local, litRemote) {
     soft.count = hard.count = cap.count = carrot.count = boards.count = shadows.count = 0
     const walker = local && local.action !== 'ski' ? local : null
-    guides.forEach((g, i) => snowman(g, i, cam, time, dt, walker))
+    hosts.forEach((g, i) => snowman(g, i, cam, time, dt, walker))
     if (local) person(local, time, true, dt)
     if (!local || walker) flex.id = null
     const a = 1 - Math.exp(-dt * 13)

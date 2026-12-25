@@ -138,3 +138,9 @@ test('leaving third person or teleporting clears the previous obstacle delay', (
     assert.ok(chase.frame(stand).reach > 0)
   }
 })
+
+test('indoors the camera follows from a shorter distance', () => {
+  const indoors = settled({ far: 3.2 })
+  assert.ok(Math.abs(indoors.reach - 3.2) < 0.01)
+  assert.ok(indoors.reach < settled({}).reach)
+})
