@@ -664,7 +664,17 @@ export function makeWorld(t, lit, panorama) {
   const route = course(t)
   const heightAt = (x, z) =>
     z < -111 && Math.abs(x - route.center(z)) < 12 ? route.height(z) : groundHeight(x, z, t)
-  plantForest({ K, scene, occupied, scenery, trees, obstacle, shade, rand: seeded(343 + t), heightAt })
+  const forest = plantForest({
+    K,
+    scene,
+    occupied,
+    scenery,
+    trees,
+    obstacle,
+    shade,
+    rand: seeded(343 + t),
+    heightAt,
+  })
   const piste = buildPiste({ K, scene, scenery, batch, canvasMap, rand: seeded(1700 + t) })
   for (const { x, z } of guides) {
     obstacle(x, z, 0.36, 0.36)
@@ -685,6 +695,8 @@ export function makeWorld(t, lit, panorama) {
     heightAt,
     colliders,
     pickables,
+    // 静止且有体积的模型。列车、缆车和人物会移动，由使用方另行处理。
+    solids: () => [...parties.values(), streets, ...forest],
     sky,
     panorama: mountains,
     update(changes) {

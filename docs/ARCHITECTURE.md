@@ -91,6 +91,7 @@ flowchart LR
 | 想做的事 | 改动入口 | 要一起检查的地方 |
 | --- | --- | --- |
 | 调整上下拖动方向 | [camera.js](../src/world/camera.js) 的 `dragPitch` | 屏幕向下为正，相机抬头为正。[相机测试](../test/camera.test.mjs) 覆盖三个镇的观景台和街道 |
+| 调整第三人称镜头 | [camera.js](../src/world/camera.js) 的 `chaseCamera` | [solids.js](../src/world/solids.js) 把建筑和树木压成占用格，镜头据此避让。新增网格要进入 [world.js](../src/world/world.js) 的 `solids()`，再用 [避让测试](../test/solids.test.mjs) 检查三个镇 |
 | 改变楼的位置 | [districts.js](../src/world/districts.js) 的 `houses` | [门口和寻路](../src/world/paths.js)、[地图](../src/atlas/atlas-art.js) 和 [路径测试](../test/paths.test.mjs) |
 | 新增摆件 | [lumi-objects.js](../src/room/lumi-objects.js) 的 `makeOrnaments` | [布局约束](../src/room/room-layout.js)、服务端 `IDS` 允许列表、[保存测试](../test/server.test.mjs) |
 | 改滑雪得分 | [ski.js](../src/shared/ski.js) 的 `createRace` | 浏览器提交按键记录，服务端 [scores.mjs](../server/scores.mjs) 用 `replay()` 重演。用 [滑雪测试](../test/ski.test.mjs) 检查两端结果 |
