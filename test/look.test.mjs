@@ -2,6 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
+import { fitting } from '../src/room/fitting.js'
 import { coats, dressed, hats, isLook, scarves } from '../src/shared/look.js'
 import { visitors } from '../src/world/visitors.js'
 import { createSparklers } from '../src/activities/sparklers.js'
@@ -53,19 +54,33 @@ test('players without a choice keep the colours they had before the wardrobe', (
 
 const load = (name) => import('../src/world/closet.js?' + name)
 
+// localStorage 在部分 Node 版本里只有 getter，测试结束后恢复原属性描述符。
+function browser(t, values) {
+  for (const [key, value] of Object.entries(values)) {
+    const old = Object.getOwnPropertyDescriptor(globalThis, key)
+    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value })
+    t.after(() => {
+      if (old) Object.defineProperty(globalThis, key, old)
+      else delete globalThis[key]
+    })
+  }
+}
+
 test('the outfit is empty at first, remembered once chosen, and never holds unknown values', async (t) => {
   const saved = new Map()
-  globalThis.localStorage = {
-    getItem: (k) => saved.get(k) ?? null,
-    setItem: (k, v) => saved.set(k, String(v)),
-  }
-  t.after(() => delete globalThis.localStorage)
+  browser(t, {
+    localStorage: {
+      getItem: (k) => saved.get(k) ?? null,
+      setItem: (k, v) => saved.set(k, String(v)),
+    },
+  })
   const first = await load('fresh')
   assert.equal(first.ownLook(), null)
-  first.wear({ ...lake, coat: 'gold' })
+  assert.equal(first.wear({ ...lake, coat: 'gold' }), false)
   assert.equal(first.ownLook(), null)
   assert.equal(saved.size, 0)
-  first.wear(lake)
+  assert.equal(first.wear(lake), true)
+  assert.equal(first.temporaryLook(), false)
   assert.deepEqual(first.ownLook(), lake)
   assert.deepEqual((await load('again')).ownLook(), lake)
   const [key] = saved.keys()
@@ -79,12 +94,15 @@ test('a browser without storage can still change clothes', async (t) => {
   const refuse = () => {
     throw new Error('blocked')
   }
-  globalThis.localStorage = { getItem: refuse, setItem: refuse }
-  t.after(() => delete globalThis.localStorage)
+  browser(t, { localStorage: { getItem: refuse, setItem: refuse } })
   const closet = await load('blocked')
   assert.equal(closet.ownLook(), null)
-  closet.wear(lake)
+  assert.equal(closet.wear(lake), false)
   assert.deepEqual(closet.ownLook(), lake)
+  assert.equal(closet.temporaryLook(), true)
+  localStorage.setItem = () => {}
+  assert.equal(closet.wear(lake), true)
+  assert.equal(closet.temporaryLook(), false)
 })
 
 /**
@@ -102,6 +120,147 @@ function colours(scene) {
         found.add(c.getHex())
       }
   return found
+}
+
+// 保留真实人物和相机，只替换浏览器的帧队列、尺寸通知与显卡。
+function preview(t) {
+  const canvas = Object.assign(new EventTarget(), { clientWidth: 240, clientHeight: 320 })
+  const reduce = new EventTarget(),
+    queue = new Map(),
+    frames = []
+  let seq = 0,
+    resize,
+    outfit = lake
+  browser(t, {
+    window: new EventTarget(),
+    document: new EventTarget(),
+    matchMedia: () => reduce,
+    requestAnimationFrame(fn) {
+      queue.set(++seq, fn)
+      return seq
+    },
+    cancelAnimationFrame: (id) => queue.delete(id),
+    ResizeObserver: class {
+      constructor(fn) {
+        resize = fn
+      }
+      observe() {}
+      disconnect() {
+        resize = null
+      }
+    },
+  })
+  const renderer = {
+    setPixelRatio() {},
+    setSize() {},
+    render(scene, cam) {
+      frames.push({ colours: colours(scene), aspect: cam.aspect })
+    },
+    dispose: t.mock.fn(),
+    forceContextLoss: t.mock.fn(),
+  }
+  const onBreak = t.mock.fn()
+  const mirror = fitting({ canvas, id: '01', look: () => outfit, renderer, onBreak })
+  t.after(mirror.stop)
+  function step() {
+    assert.equal(queue.size, 1, 'one frame scheduled')
+    const [[id, callback]] = queue
+    queue.delete(id)
+    callback(id * 16)
+  }
+  return {
+    mirror,
+    canvas,
+    queue,
+    frames,
+    renderer,
+    onBreak,
+    reduce,
+    step,
+    get resize() {
+      return resize
+    },
+    change(look) {
+      outfit = look
+      mirror.refresh()
+    },
+  }
+}
+
+test('standing preview only redraws on changes, including controls and canvas size', (t) => {
+  const stage = preview(t)
+  const { canvas, queue, frames, step } = stage
+  step()
+  assert.equal(queue.size, 0)
+  assert.ok(frames[0].colours.has(coats.lake[1]))
+  stage.change({ ...lake, coat: 'snow' })
+  stage.change({ ...lake, coat: 'berry' })
+  step()
+  assert.ok(frames[1].colours.has(coats.berry[1]))
+  canvas.dispatchEvent(Object.assign(new Event('keydown'), { key: 'ArrowRight' }))
+  step()
+  canvas.clientWidth = 0
+  stage.resize()
+  step()
+  assert.equal(queue.size, 0)
+  assert.equal(frames.length, 3)
+  canvas.clientWidth = 320
+  stage.resize()
+  window.dispatchEvent(new Event('resize'))
+  step()
+  assert.equal(frames.at(-1).aspect, 1)
+  assert.equal(queue.size, 0)
+})
+
+test('only animated poses continue rendering, respecting visibility and reduced motion', (t) => {
+  const { mirror, reduce, step, queue } = preview(t)
+  mirror.pose('walk')
+  step()
+  step()
+  reduce.matches = true
+  reduce.dispatchEvent(new Event('change'))
+  step()
+  assert.equal(queue.size, 0)
+  mirror.pose('ski')
+  step()
+  assert.equal(queue.size, 0)
+  reduce.matches = false
+  reduce.dispatchEvent(new Event('change'))
+  step()
+  document.hidden = true
+  step()
+  assert.equal(queue.size, 0)
+  document.hidden = false
+  document.dispatchEvent(new Event('visibilitychange'))
+  step()
+  step()
+  mirror.pose('idle')
+  step()
+  assert.equal(queue.size, 0)
+})
+
+for (const event of ['close', 'webglcontextlost', 'draw error']) {
+  test('preview releases resources exactly once on ' + event, (t) => {
+    const stage = preview(t)
+    const { canvas, mirror, renderer, queue, onBreak } = stage
+    if (event === 'draw error') {
+      renderer.render = () => {
+        throw new Error('no GPU')
+      }
+      stage.step()
+    } else if (event === 'close') mirror.stop()
+    else canvas.dispatchEvent(new Event(event))
+    assert.equal(stage.resize, null)
+    assert.equal(queue.size, 0)
+    mirror.stop()
+    mirror.refresh()
+    window.dispatchEvent(new Event('resize'))
+    canvas.dispatchEvent(new Event('webglcontextlost'))
+    assert.equal(queue.size, 0)
+    assert.equal(onBreak.mock.callCount(), event === 'close' ? 0 : 1)
+    assert.equal(renderer.dispose.mock.callCount(), 1)
+    assert.equal(renderer.forceContextLoss.mock.callCount(), 1)
+  })
 }
 
 test('walking, skiing and other players all wear the same outfit', () => {

@@ -63,7 +63,9 @@ export function mountMusicControls({ toggle, setVolume, onInteract }) {
     const cabin = room.querySelector('.lumi-room')
     if (cabin) header.observe(cabin, { attributeFilter: ['aria-labelledby'] })
     let host = document.body
-    if (!room.hidden && cabin) host = cabin.querySelector('.r-head:not([hidden])')
+    // 从漫游切到衣柜时，隐藏的是整个漫游面板，其标题栏自身没有 hidden。
+    if (!room.hidden && cabin)
+      host = [...cabin.querySelectorAll('.r-head')].find((bar) => !bar.closest('[hidden]'))
     else if (!winter.hidden) host = winter.dataset.phase === 'play' ? winter : winter.querySelector('.w-card')
     if (!host || root.parentNode === host) return
     expand(false)

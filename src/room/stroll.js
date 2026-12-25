@@ -43,7 +43,7 @@ export function openStroll({ root, title, owned, pieces, theme, building, id, no
   </div>
   <div class="walk-space">
    <canvas aria-label="可以走动的 3D 小屋"></canvas>
-   <button type="button" class="walk-view" aria-pressed="false" aria-label="第三人称视角" title="切换第一人称和第三人称（V）">
+   <button type="button" class="walk-view" aria-keyshortcuts="V" aria-pressed="false" aria-label="第三人称视角" title="切换第一人称和第三人称（V）">
     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="7.5" r="3.5"/><path d="M5 20q0-7 7-7t7 7"/></svg><span>第三人称</span>
    </button>
    ${owned ? `<button type="button" class="walk-dress" data-do="dress" title="换外套、围巾和帽子">${HANGER}<span>衣柜</span></button>` : ''}

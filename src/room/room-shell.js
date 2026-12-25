@@ -8,10 +8,10 @@ const W = SPACE.width * 100,
   D = SPACE.depth * 100
 
 /**
- * 绘制一间小屋的五种贴图。后墙直接取平面内景中地面以上的部分，窗景和墙饰与编辑器里一致。
+ * 绘制一间小屋的室内和远景贴图。后墙直接取平面内景中地面以上的部分，窗景和墙饰与编辑器里一致。
  * @param {number} theme 配色主题编号 0 至 5。
  * @param {number} building 楼栋编号 0 至 5。
- * @returns {{back:string,side:string,front:string,ceiling:string,floor:string}} 完整的 SVG 文档，宽高以厘米为单位。
+ * @returns {{back:string,side:string,front:string,ceiling:string,floor:string,sky:string}} 完整的 SVG 文档，宽高以厘米为单位。
  */
 export function drawShell(theme, building) {
   const { defs, tools } = brushes(theme)
@@ -27,6 +27,8 @@ export function drawShell(theme, building) {
   const finish = (w, h, art) =>
     sheet(w, h, defs + shade + art + b(0, 0, w, h, g('dim')) + b(0, 0, w, h, g('low')))
   return {
+    // 镜头退到墙外时能看到窗外同一片山谷，不另下载全景图。
+    sky: sheet(W, H, defs + valley(tools, 1)),
     back: sheet(W, H, drawWall(theme, building)),
     side: finish(D, H, face(tools, building, D) + outlook(tools, building)),
     front: finish(W, H, face(tools, building, W) + door(tools)),

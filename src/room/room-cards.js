@@ -167,10 +167,9 @@ export async function buildCards(pieces) {
     if (!made.has(key))
       made.set(
         key,
-        paint(p.art, px, (px * spot.height) / spot.width, p.shot).then(
-          (canvas) => ({ map: textureOf(canvas), mask: sample(canvas) }),
-          () => null
-        )
+        paint(p.art, px, (px * spot.height) / spot.width, p.shot)
+          .then((canvas) => ({ mask: sample(canvas), map: textureOf(canvas) }))
+          .catch(() => null)
       )
     return made.get(key)
   }
@@ -234,7 +233,8 @@ export async function buildCards(pieces) {
   const levels = new Map()
   return {
     group,
-    spots,
+    // 寻路只避让成功画出的立牌，保留原始序号以便查找承托家具。
+    spots: cards.map((c) => c.spot),
     /**
      * 挡住角色的立牌逐渐变淡，墙饰跟随后墙的透明度。
      * @param {number} k 本帧向目标靠近的比例，0 至 1。

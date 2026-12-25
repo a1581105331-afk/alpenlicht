@@ -39,7 +39,7 @@ npm start
 | 三维街景、镜头、地图 | `src/world/`、`src/atlas/` |
 | 小屋、烘焙、雪地活动 | `src/room/`、`src/activities/` |
 | 七桥护灯、月光冰壶 | `src/activities/river-game.js`、`curl-game.js` 负责规则，`winter.js` 管理开局、暂停与退出 |
-| 滑雪与雪球物理 | `src/shared/` |
+| 滑雪、雪球物理与衣柜外观 | `src/shared/` |
 | API、存储与多人同步 | `server.mjs`、`server/` |
 | 自动化测试与负载脚本 | `test/` |
 

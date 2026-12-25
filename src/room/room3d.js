@@ -6,7 +6,7 @@ import { chaseCamera, dragPitch, BODY } from '../world/camera.js'
 import { thirdPerson, chooseView } from '../world/view.js'
 import { ownLook } from '../world/closet.js'
 import { drawShell } from './room-shell.js'
-import { SPACE, roomPaths, blockedWalls } from './room-space.js'
+import { SPACE, roomPaths, blockedWalls, wallOpacity } from './room-space.js'
 import { paint, textureOf, buildCards } from './room-cards.js'
 
 const TURN = 1.65,
@@ -22,6 +22,7 @@ async function buildShell(theme, building) {
     art = drawShell(theme, building)
   const sheets = await Promise.all(
     [
+      ['sky', w, h, 1.5],
       ['back', w, h, 2],
       ['front', w, h, 1.5],
       ['side', d, h, 1.5],
@@ -45,6 +46,15 @@ async function buildShell(theme, building) {
     if (name) walls.push({ name, mesh, material, level: 1 })
     group.add(mesh)
   }
+  // 将窗景沿四周镜像拼接，地平线贴近雪地，远山不随角色移动产生视差。
+  maps.sky.wrapS = T.MirroredRepeatWrapping
+  maps.sky.repeat.set(4, 4.6)
+  maps.sky.offset.set(0.5, -1.92)
+  const sky = new T.Mesh(
+    new T.SphereGeometry(36, 48, 24),
+    new T.MeshBasicMaterial({ map: maps.sky, side: T.BackSide, color: 0x9fb3d3 })
+  )
+  group.add(sky)
   const r = Math.PI / 2
   plane(maps.floor, w, d, [0, 0, 0], [-r, 0, 0])
   plane(maps.ceiling, w, d, [0, h, 0], [r, 0, 0], 'ceiling')
@@ -52,7 +62,7 @@ async function buildShell(theme, building) {
   plane(maps.front, w, h, [0, h / 2, d / 2], [0, 2 * r, 0], 'front')
   plane(maps.side, d, h, [-w / 2, h / 2, 0], [0, r, 0], 'left')
   plane(maps.side, d, h, [w / 2, h / 2, 0], [0, -r, 0], 'right')
-  return { group, walls }
+  return { group, walls, sky }
 }
 
 // 镜头退到墙外时看得到的雪地，向四周渐渐没入夜色。
@@ -91,23 +101,16 @@ function release(scene) {
  * @throws {Error} 浏览器无法使用 WebGL，或墙面插画读取失败。
  */
 export async function walkRoom({ stage, pieces, theme, building, id, onBreak }) {
+  // 先等插画就绪。途中已离开小屋或墙面加载失败时，不向浏览器申请 WebGL 上下文。
+  const [shell, cards] = await Promise.all([buildShell(theme, building), buildCards(pieces)])
+  if (!stage.isConnected) return () => {}
   const canvas = stage.querySelector('canvas'),
     stick = stage.querySelector('.walk-stick'),
     toggle = stage.querySelector('.walk-view'),
     hint = stage.querySelector('.walk-hint')
-  const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
   const scene = new T.Scene(),
     cam = new T.PerspectiveCamera(65, 1, 0.1, 60)
   scene.background = NIGHT
-  let shell, cards
-  try {
-    ;[shell, cards] = await Promise.all([buildShell(theme, building), buildCards(pieces)])
-  } catch (error) {
-    // 立刻归还显卡资源，之后街景还要继续使用。
-    renderer.dispose()
-    renderer.forceContextLoss()
-    throw error
-  }
   scene.add(snowfield(), shell.group, cards.group, new T.HemisphereLight(0xfff0dc, 0xb0765c, 2.1))
   const lamp = new T.DirectionalLight(0xffdcb0, 1.5)
   lamp.position.set(2.5, 5, 4)
@@ -131,7 +134,8 @@ export async function walkRoom({ stage, pieces, theme, building, id, onBreak }) 
     person = { x: 0, z: 0 },
     stop = new AbortController(),
     { signal } = stop
-  let [px, pz] = paths.start,
+  let renderer,
+    [px, pz] = paths.start,
     heading = 0,
     lift = -0.06,
     route = [],
@@ -162,6 +166,7 @@ export async function walkRoom({ stage, pieces, theme, building, id, onBreak }) 
     marker.visible = false
   }
   function letGo() {
+    halt()
     keys.clear()
     joy = [0, 0]
     held = pointer = null
@@ -171,6 +176,8 @@ export async function walkRoom({ stage, pieces, theme, building, id, onBreak }) 
     const third = thirdPerson()
     toggle.classList.toggle('live', third)
     toggle.setAttribute('aria-pressed', third)
+    // 与街道按钮一致，文字显示接下来能切换到的视角。
+    toggle.querySelector('span').textContent = third ? '第一人称' : '第三人称'
   }
   function switchView() {
     chooseView(!thirdPerson())
@@ -236,7 +243,10 @@ export async function walkRoom({ stage, pieces, theme, building, id, onBreak }) 
     if (!pointer.moved) tap(e.clientX, e.clientY)
     pointer = null
   })
-  on(canvas, 'pointercancel', () => (pointer = null))
+  for (const type of ['pointercancel', 'lostpointercapture'])
+    on(canvas, type, (e) => {
+      if (pointer?.id === e.pointerId) pointer = null
+    })
   const drive = (e) => {
     if (held !== e.pointerId) return
     const b = stick.getBoundingClientRect(),
@@ -259,13 +269,16 @@ export async function walkRoom({ stage, pieces, theme, building, id, onBreak }) 
       stick.firstElementChild.style.transform = ''
     })
   on(toggle, 'click', switchView)
+  const dress = stage.querySelector('.walk-dress')
+  if (dress) on(dress, 'click', letGo)
   // 焦点在界面内时按键不再传给平面编辑器，Tab 和 Esc 仍交给它处理焦点循环和返回。
   function press(e) {
-    if (stage.hidden || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
-    if (e.code === 'KeyV' && !e.repeat) switchView()
+    if (stage.hidden || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return
+    if (e.code === 'KeyV' && !e.repeat) return switchView()
     if (!MOVES.includes(e.code)) return
     e.preventDefault()
-    keys.add(e.code)
+    // 从衣柜回来后仍按着的旧按键不应重新触发移动。
+    if (!e.repeat) keys.add(e.code)
   }
   on(stage, 'keydown', (e) => {
     if (e.key === 'Tab' || e.key === 'Escape') return
@@ -276,13 +289,13 @@ export async function walkRoom({ stage, pieces, theme, building, id, onBreak }) 
   on(window, 'keydown', (e) => {
     if (e.target === document.body) press(e)
   })
-  on(window, 'keyup', (e) => keys.delete(e.code))
+  on(window, 'keyup', (e) => keys.delete(e.code), { capture: true })
   on(window, 'blur', letGo)
-  on(window, 'resize', resize)
+  on(window, 'resize', () => (lastT = 0))
   on(document, 'visibilitychange', letGo)
   on(canvas, 'webglcontextlost', (e) => {
     e.preventDefault()
-    onBreak('3D 画面中断了，已换成平面小屋。')
+    interrupt()
   })
 
   function step(dt) {
@@ -322,16 +335,16 @@ export async function walkRoom({ stage, pieces, theme, building, id, onBreak }) 
     return moving
   }
   function render(ms) {
-    raf = requestAnimationFrame(render)
     // 打开衣柜时房间已经隐藏，不必继续绘制。
     if (document.hidden || stage.hidden) {
+      if (lastT) letGo()
       lastT = 0
       return
     }
     // 隐藏期间窗口大小可能变过，恢复时重新取一次。
     if (!lastT) resize()
     const diff = ms - lastT
-    if (diff < 15) return
+    if (lastT && diff < 15) return
     // 与街上相同，持续低帧率时才降低像素比。
     if (lastT && diff < 300) {
       frames++
@@ -363,6 +376,7 @@ export async function walkRoom({ stage, pieces, theme, building, id, onBreak }) 
     })
     const bob = !reduce && !shot.reach && moving ? Math.sin(time * 10) * 0.02 : 0
     cam.position.set(shot.x, shot.y + bob, shot.z)
+    shell.sky.position.copy(cam.position)
     cam.rotation.set(shot.pitch, heading, 0, 'YXZ')
     const visible = shot.reach >= BODY,
       k = settle || reduce ? 1 : 1 - Math.exp(-10 * dt),
@@ -370,9 +384,7 @@ export async function walkRoom({ stage, pieces, theme, building, id, onBreak }) 
     settle = false
     let back = 1
     for (const wall of shell.walls) {
-      const goal = visible && blocked[wall.name] ? 0.09 : 1
-      wall.level += (goal - wall.level) * k
-      if (Math.abs(goal - wall.level) < 0.01) wall.level = goal
+      wall.level = wallOpacity(wall.level, blocked[wall.name], k)
       wall.material.opacity = wall.level
       wall.material.depthWrite = wall.level === 1
       // 实心的墙最先画，变淡的墙最后盖上，透过它才能看到屋里的东西。
@@ -390,14 +402,37 @@ export async function walkRoom({ stage, pieces, theme, building, id, onBreak }) 
     people.draw(dt, reduce ? 1 : time, cam, visible ? self : null)
     renderer.render(scene, cam)
   }
-  paintView()
-  resize()
-  raf = requestAnimationFrame(render)
-  return () => {
+  function dispose() {
+    if (signal.aborted) return
     cancelAnimationFrame(raf)
     stop.abort()
     release(scene)
-    renderer.dispose()
-    renderer.forceContextLoss()
+    renderer?.dispose()
+    if (renderer && !renderer.getContext().isContextLost()) renderer.forceContextLoss()
+  }
+  function interrupt() {
+    if (signal.aborted) return
+    dispose()
+    onBreak('3D 画面中断了，已换成平面小屋。')
+  }
+  function frame(ms) {
+    try {
+      render(ms)
+      if (!signal.aborted) raf = requestAnimationFrame(frame)
+    } catch {
+      interrupt()
+    }
+  }
+  try {
+    renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+    if (renderer.getContext().isContextLost()) throw new Error('WebGL 上下文已失效。')
+    paintView()
+    // 先画好第一帧再由上层移除开门提示，避免白屏。
+    render(performance.now())
+    raf = requestAnimationFrame(frame)
+    return dispose
+  } catch (error) {
+    dispose()
+    throw error
   }
 }

@@ -264,6 +264,19 @@ export function blockedWalls({ x, y, z }) {
 }
 
 /**
+ * 镜头穿墙的当帧就要看清屋内，不能等角色出现再变透明。回到室内后再逐渐恢复墙面。
+ * @param {number} level 上一帧的不透明度。
+ * @param {boolean} blocked 本帧墙面是否挡住镜头。
+ * @param {number} k 本帧恢复的比例，范围 0 至 1。
+ * @returns {number} 本帧的不透明度。
+ */
+export function wallOpacity(level, blocked, k) {
+  if (blocked) return 0.09
+  const next = level + (1 - level) * k
+  return next > 0.99 ? 1 : next
+}
+
+/**
  * 判断立牌是否挡住镜头看向角色的视线。
  * @param {Object} spot 立牌位置。
  * @param {{x:number,y:number,z:number}} cam 镜头位置，单位为米。

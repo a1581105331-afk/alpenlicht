@@ -10,8 +10,7 @@ server/*
 src/*
 !src/shared/
 src/shared/*
-!src/shared/ski.js
-!src/shared/snow-flight.js
+!src/shared/*.js
 
 !dist/
 !dist/**

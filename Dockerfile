@@ -8,7 +8,7 @@ ENV NODE_ENV=production \
 RUN mkdir -p /var/lib/alpenlicht && chown node:node /var/lib/alpenlicht
 COPY server.mjs manage.mjs ./
 COPY server/*.mjs ./server/
-COPY src/shared/ski.js src/shared/snow-flight.js ./src/shared/
+COPY src/shared/*.js ./src/shared/
 COPY dist/ ./dist/
 USER node
 EXPOSE 8787

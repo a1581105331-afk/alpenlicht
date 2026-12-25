@@ -576,6 +576,8 @@ export function openRoom({ container, room, owned, api, close, notify, onTreats,
     const [action, s] = cmd.split(':'),
       i = Number(s),
       p = data.objects[selected]
+    // 导入衣柜时仍可操作小屋。新命令优先，迟到的资源不能覆盖烘焙台或离开确认框。
+    if (action !== 'dress') endDress?.()
     if (action === 'back') return askLeave()
     if (action === 'stay') {
       el('.r-cancel').hidden = true
@@ -856,14 +858,19 @@ export function openRoom({ container, room, owned, api, close, notify, onTreats,
       e.preventDefault()
       command(el('.r-cancel').hidden ? 'back' : 'stay')
     } else if (e.key === 'Tab') {
-      const nodes = [...root.querySelectorAll('button:not(:disabled),input:not([type=file]),select')].filter(
-        (n) => !n.closest('[hidden]')
-      )
+      const nodes = [
+        ...root.querySelectorAll(
+          'button:not(:disabled),input:not([type=file]):not(:disabled),select:not(:disabled),canvas[tabindex="0"]'
+        ),
+      ].filter((n) => !n.closest('[hidden]'))
       const edge = e.shiftKey ? nodes[0] : nodes.at(-1)
       if (e.target === edge) {
         e.preventDefault()
         ;(e.shiftKey ? nodes.at(-1) : nodes[0]).focus()
       }
+    } else if (endWalk || endDress) {
+      // 资源加载期间，尚未绑定子面板的快捷键，避免撤销或删除背后的布置。
+      return
     } else if (e.target.matches('.reply') && e.key === 'Enter') command('reply')
     else if (owned && !e.target.matches('input')) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {

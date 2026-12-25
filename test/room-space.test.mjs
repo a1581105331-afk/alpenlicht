@@ -2,8 +2,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { makeOrnaments } from '../src/room/lumi-objects.js'
+import { buildCards } from '../src/room/room-cards.js'
 import { rooms, themes, wallItems } from '../src/room/room-layout.js'
 import { drawShell } from '../src/room/room-shell.js'
+import { walkRoom } from '../src/room/room3d.js'
+import { BODY, chaseCamera } from '../src/world/camera.js'
 import {
   SPACE,
   arrange,
@@ -13,6 +16,7 @@ import {
   outline,
   roomPaths,
   standing,
+  wallOpacity,
 } from '../src/room/room-space.js'
 
 const X = SPACE.width / 2,
@@ -66,6 +70,62 @@ test('small things drawn on furniture stay on that furniture', () => {
   assert.ok(mug.z > table.z && mug.z < table.z + 0.1)
   assert.ok(mug.y > table.y && Math.abs(mug.x - table.x) < table.half)
   assert.equal(cat.kind, 'floor')
+})
+
+// 不需要 WebGL。模拟一张不能解码的图和一张能画出但不能读取像素的图。
+function mockImages(t) {
+  const previous = [globalThis.document, globalThis.Image]
+  t.after(() => {
+    ;[globalThis.document, globalThis.Image] = previous
+  })
+  globalThis.Image = class {
+    set src(url) {
+      this.tainted = url.includes('tainted')
+      if (url.includes('broken')) this.onerror()
+      else this.onload()
+    }
+  }
+  globalThis.document = {
+    createElement: () => ({
+      getContext() {
+        return this
+      },
+      drawImage(image) {
+        this.tainted = image.tainted
+      },
+      getImageData(x, y, w, h) {
+        if (this.tainted) throw new Error('无法读取像素')
+        return { data: new Uint8Array(w * h * 4).fill(255) }
+      },
+    }),
+  }
+}
+
+test('unreadable standees never block walking and other pieces keep their original indices', async (t) => {
+  mockImages(t)
+  const pieces = ['broken', 'tainted', 'ok'].map((art, i) => ({
+    id: 'cat',
+    art,
+    x: 20 + 30 * i,
+    y: 72,
+    w: 12,
+  }))
+  const { spots } = await buildCards(pieces)
+  assert.deepEqual(
+    spots.map((s) => s.index),
+    [2]
+  )
+  const paths = roomPaths(spots)
+  for (const s of arrange(pieces)) assert.equal(paths.open(s.x, s.z), s.index !== 2)
+})
+
+test('leaving during image loading never initializes the renderer', async (t) => {
+  mockImages(t)
+  const stage = { isConnected: true, querySelector: () => assert.fail('room was already removed') }
+  const opening = walkRoom({ stage, theme: 0, building: 0, pieces: [] })
+  stage.isConnected = false
+  const dispose = await opening
+  dispose()
 })
 
 test('every furnished room fits inside the walls and can be walked from the door', () => {
@@ -157,6 +217,26 @@ test('only surfaces between the camera and the room turn transparent', () => {
   assert.deepEqual(blockedWalls({ x: -X - 1, y: 3.4, z: 0 }), { ...none, left: true, ceiling: true })
 })
 
+test('switching views at the door never shows a solid wall, even before the avatar appears', () => {
+  const [x, z] = roomPaths([]).start
+  const camera = chaseCamera()
+  const pose = { x, z, y: 0, yaw: 0, lift: -0.06, far: 3.2, free: () => true, aiming: false, dt: 1 / 60 }
+  let opacity = 1,
+    crossedBeforeAvatar = false
+  for (const third of [true, false]) {
+    for (let i = 0; i < 90; i++) {
+      const shot = camera.frame({ ...pose, third })
+      opacity = wallOpacity(opacity, blockedWalls(shot).front, 1 - Math.exp(-10 * pose.dt))
+      if (shot.z >= Z) {
+        if (third && shot.reach < BODY) crossedBeforeAvatar = true
+        assert.ok(opacity < 0.1)
+      }
+    }
+  }
+  assert.ok(crossedBeforeAvatar)
+  assert.equal(opacity, 1)
+})
+
 test('a standee fades only while it covers the figure', () => {
   const [tree] = arrange(hang([{ id: 'tree', x: 50, y: 70, w: 26 }]))
   const cam = { x: tree.x, y: 2.4, z: tree.z + 2 }
@@ -170,7 +250,7 @@ test('all walls and floors are self-contained SVG documents in the theme colours
   for (let building = 0; building < 6; building++)
     for (let theme = 0; theme < themes.length; theme++) {
       const shell = drawShell(theme, building)
-      assert.deepEqual(Object.keys(shell).sort(), ['back', 'ceiling', 'floor', 'front', 'side'])
+      assert.deepEqual(Object.keys(shell).sort(), ['back', 'ceiling', 'floor', 'front', 'side', 'sky'])
       for (const [name, svg] of Object.entries(shell)) {
         assert.match(svg, /^<svg [^>]*xmlns="http:\/\/www\.w3\.org\/2000\/svg"/, name)
         assert.doesNotMatch(svg.replace('http://www.w3.org/2000/svg', ''), /undefined|NaN|Infinity|https?:/)

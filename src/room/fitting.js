@@ -13,13 +13,13 @@ const views = { idle: [1.04, 1.24, 0.72], walk: [1.04, 1.24, 0.78], ski: [0.98, 
  * @param {Object} options 画布与外观来源。
  * @param {HTMLCanvasElement} options.canvas 用于绘制的画布，左右拖动可以转动角色。
  * @param {string} options.id 玩家的临时旅人标识，决定没有选过时的默认配色。
- * @param {function(): Object} options.look 逐帧读取当前搭配，字段见 shared/look.js。
+ * @param {function(): Object} options.look 重绘时读取当前搭配，字段见 shared/look.js。
  * @param {function(): void} options.onBreak 显卡中断、无法继续绘制时调用。
- * @returns {{pose: Function, stop: Function}} 切换姿态，以及停止渲染并释放资源。
+ * @param {T.WebGLRenderer} [options.renderer] 可传入专用渲染器，关闭预览时一并释放。
+ * @returns {{pose: Function, refresh: Function, stop: Function}} 切换姿态、换装后重绘、停止并释放资源。
  * @throws {Error} 浏览器无法使用 WebGL。
  */
-export function fitting({ canvas, id, look, onBreak }) {
-  const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true })
+export function fitting({ canvas, id, look, onBreak, renderer }) {
   const scene = new T.Scene(),
     cam = new T.PerspectiveCamera(FOV, 1, 0.1, 40)
   scene.add(new T.HemisphereLight(0xfff3e2, 0x9aa9c4, 2.2))
@@ -34,24 +34,28 @@ export function fitting({ canvas, id, look, onBreak }) {
   scene.add(snow)
 
   const people = visitors(scene, () => 0, []),
-    reduce = matchMedia('(prefers-reduced-motion: reduce)').matches,
-    stop = new AbortController(),
+    reduce = matchMedia('(prefers-reduced-motion: reduce)'),
+    events = new AbortController(),
     // 角色朝向 -Z，镜头在 +Z 一侧，因此转半圈并略微侧身。
     self = { id, x: 0, z: 0, yaw: Math.PI - 0.42, action: 'idle', lean: 0, speed: 7 }
   let pointer = null,
-    raf = 0,
+    observer,
+    raf = null,
     last = 0,
     time = 0,
     width = 0,
-    height = 0
+    height = 0,
+    ratio = 0
 
   function frame() {
     const { clientWidth: w, clientHeight: h } = canvas
     if (!w || !h) return false
-    if (w !== width || h !== height) {
+    const scale = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(1600000 / (w * h)))
+    if (w !== width || h !== height || scale !== ratio) {
       width = w
       height = h
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(1600000 / (w * h))))
+      ratio = scale
+      renderer.setPixelRatio(scale)
       renderer.setSize(w, h, false)
       cam.aspect = w / h
       cam.updateProjectionMatrix()
@@ -65,58 +69,94 @@ export function fitting({ canvas, id, look, onBreak }) {
     cam.lookAt(0, y, 0)
     return true
   }
-  function render(ms) {
+  // 站姿和减少动态效果时只按需画一帧，同一帧内的多次操作共用一次绘制。
+  function refresh() {
+    if (events.signal.aborted || document.hidden || raf !== null) return
     raf = requestAnimationFrame(render)
-    if (document.hidden) {
-      last = 0
-      return
+  }
+  function render(ms) {
+    raf = null
+    try {
+      if (events.signal.aborted || document.hidden || !frame()) {
+        last = 0
+        return
+      }
+      const animate = !reduce.matches && self.action !== 'idle'
+      const dt = last ? Math.min(0.055, (ms - last) / 1000) : 1 / 60
+      last = animate ? ms : 0
+      time += dt
+      self.look = look()
+      people.draw(dt, reduce.matches ? 1 : time, cam, self)
+      renderer.render(scene, cam)
+      if (animate) refresh()
+    } catch {
+      // 首帧也在异步回调里，外层打开衣柜时的 try 无法捕获绘制错误。
+      fail()
     }
-    const dt = last ? Math.min(0.055, (ms - last) / 1000) : 1 / 60
-    last = ms
-    time += dt
-    if (!frame()) return
-    self.look = look()
-    people.draw(dt, reduce ? 1 : time, cam, self)
-    renderer.render(scene, cam)
   }
-  const on = (type, fn) => canvas.addEventListener(type, fn, { signal: stop.signal })
-  on('pointerdown', (e) => {
-    if (e.button !== 0 || pointer) return
-    canvas.setPointerCapture(e.pointerId)
-    pointer = { id: e.pointerId, x: e.clientX, yaw: self.yaw }
-  })
-  on('pointermove', (e) => {
-    if (pointer?.id === e.pointerId) self.yaw = pointer.yaw + (e.clientX - pointer.x) * 0.011
-  })
-  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'])
-    on(type, (e) => {
-      if (pointer?.id === e.pointerId) pointer = null
+  function stop() {
+    if (events.signal.aborted) return
+    events.abort()
+    if (raf !== null) cancelAnimationFrame(raf)
+    observer?.disconnect()
+    scene.traverse((o) => {
+      o.geometry?.dispose()
+      o.material?.dispose()
+      if (o.isInstancedMesh) o.dispose()
     })
-  on('keydown', (e) => {
-    const side = { ArrowLeft: -1, ArrowRight: 1 }[e.key]
-    if (!side) return
-    e.preventDefault()
-    self.yaw += side * 0.26
-  })
-  on('webglcontextlost', (e) => {
-    e.preventDefault()
-    onBreak()
-  })
-  raf = requestAnimationFrame(render)
-  return {
-    pose(action) {
-      self.action = action
-    },
-    stop() {
-      cancelAnimationFrame(raf)
-      stop.abort()
-      scene.traverse((o) => {
-        o.geometry?.dispose()
-        o.material?.dispose()
-        if (o.isInstancedMesh) o.dispose()
-      })
-      renderer.dispose()
-      renderer.forceContextLoss()
-    },
+    renderer.dispose()
+    renderer.forceContextLoss()
   }
+  function fail() {
+    if (events.signal.aborted) return
+    stop()
+    onBreak()
+  }
+  function pose(action) {
+    self.action = action
+    refresh()
+  }
+
+  renderer ??= new T.WebGLRenderer({ canvas, antialias: true, alpha: true })
+  const options = { signal: events.signal }
+  const on = (type, fn) => canvas.addEventListener(type, fn, options)
+  try {
+    on('pointerdown', (e) => {
+      if (e.button !== 0 || pointer) return
+      canvas.setPointerCapture(e.pointerId)
+      pointer = { id: e.pointerId, x: e.clientX, yaw: self.yaw }
+    })
+    on('pointermove', (e) => {
+      if (pointer?.id !== e.pointerId) return
+      self.yaw = pointer.yaw + (e.clientX - pointer.x) * 0.011
+      refresh()
+    })
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'])
+      on(type, (e) => {
+        if (pointer?.id === e.pointerId) pointer = null
+      })
+    on('keydown', (e) => {
+      const side = { ArrowLeft: -1, ArrowRight: 1 }[e.key]
+      if (!side) return
+      e.preventDefault()
+      self.yaw += side * 0.26
+      refresh()
+    })
+    on('webglcontextlost', (e) => {
+      e.preventDefault()
+      fail()
+    })
+    document.addEventListener('visibilitychange', refresh, options)
+    window.addEventListener('resize', refresh, options)
+    reduce.addEventListener?.('change', refresh, options)
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(refresh)
+      observer.observe(canvas)
+    }
+    refresh()
+  } catch (error) {
+    stop()
+    throw error
+  }
+  return { pose, refresh, stop }
 }

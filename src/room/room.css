@@ -80,6 +80,10 @@
   background: var(--slate);
   color: #ffedc8;
 }
+/* 全屏漫游和衣柜独立滚动，继承编辑器的吸顶定位会让标题栏压住下方的按钮。 */
+#room :is(.r-walk, .r-closet) .r-head {
+  position: relative;
+}
 #room h2 {
   font:
     600 clamp(16px, 2vw, 22px) / 1.25 'Songti SC',

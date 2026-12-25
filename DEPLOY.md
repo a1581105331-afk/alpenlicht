@@ -12,7 +12,7 @@
 | --- | --- |
 | 应用入口与房间管理 | `server.mjs`、`manage.mjs` |
 | 服务端模块 | `server/` 下的全部 `.mjs` 模块 |
-| 客户端和服务端共用的规则 | `src/shared/ski.js`、`src/shared/snow-flight.js` |
+| 客户端和服务端共用的规则 | `src/shared/` 下的全部 `.js` 文件，包含滑雪、雪球和衣柜外观校验 |
 | 前端及街道碰撞数据 | 完整的 `dist/`，保留 `.gz` 文件、`assets/camera-*.grid` 和 `street-bounds.dat` |
 | 部署配置 | `deploy/`，使用容器时另带 `Dockerfile`、`.dockerignore` 和 `compose.yaml` |
 

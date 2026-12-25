@@ -75,7 +75,7 @@ flowchart LR
 | --- | --- |
 | [stroll.js](../src/room/stroll.js) | 搭起界面并按需加载 3D 模块。模块加载失败、无法创建 WebGL 或画面中断时回到平面小屋，并在本次访问中默认使用平面 |
 | [room-space.js](../src/room/room-space.js) | 只做换算。`arrange()` 把 `wallItems` 中的摆件贴在后墙，其余放在地上，画在家具上的小物跟着那件家具。`roomPaths()` 找出能走的地方，`blockedWalls()` 判断哪面墙挡住镜头 |
-| [room-shell.js](../src/room/room-shell.js) | 后墙沿用 `drawWall()` 的插画，侧墙、门墙、天花板和地面按楼栋与主题补画 |
+| [room-shell.js](../src/room/room-shell.js) | 后墙沿用 `drawWall()` 的插画，侧墙、门墙、天花板和地面按楼栋与主题补画。镜头退到墙外时复用窗景里的山谷 |
 | [room-cards.js](../src/room/room-cards.js) | 把摆件的 SVG 和照片画成贴图，做成有厚度的立牌，并处理旋转、翻转、变淡和点选 |
 | [room3d.js](../src/room/room3d.js) | 输入、镜头和渲染。角色来自 [visitors.js](../src/world/visitors.js)，跟随镜头来自 [camera.js](../src/world/camera.js)，都与街上共用。离开房间时释放渲染器和贴图 |
 
@@ -85,7 +85,7 @@ flowchart LR
 
 [look.js](../src/shared/look.js) 是外套、围巾和帽子的白名单，浏览器和服务端共用。一套外观写成 `{ coat, scarf, hat }`，值是白名单里的编号，不传颜色数值。
 
-1. [wardrobe.js](../src/room/wardrobe.js) 提供选项，[fitting.js](../src/room/fitting.js) 用街上的角色模型画预览。点选后由 [closet.js](../src/world/closet.js) 的 `wear()` 写入 `localStorage`。
+1. [wardrobe.js](../src/room/wardrobe.js) 提供选项，[fitting.js](../src/room/fitting.js) 用街上的角色模型画预览。点选后由 [closet.js](../src/world/closet.js) 的 `wear()` 写入 `localStorage`。若浏览器拒绝写入，当前页面仍会应用搭配，衣柜会提示刷新后丢失。
 2. [live.js](../src/live.js) 的 `report()` 在连接后首次上报和换装时附带 `look`，平时的位置上报不变。没有选过时不发送。
 3. [presence.mjs](../server/presence.mjs) 的 `move()` 用 `isLook()` 检查整套外观。任何一项不在白名单内就拒绝整个请求，位置和外观都不改变。外观只保存在进程内存，断开后清除。
 4. `people` 事件在 `up` 和 `gone` 之外增加可选的 `looks`，每行为 `[id, coat, scarf, hat]`，只在进入街道、换装和新连接的快照里出现。

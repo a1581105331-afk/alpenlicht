@@ -1,7 +1,7 @@
 /** @file 自己屋里的衣柜。换外套、围巾和帽子，全部免费，点一下就换上并记住。 */
 
 import { coats, dressed, hats, scarves } from '../shared/look.js'
-import { ownLook, wear } from '../world/closet.js'
+import { ownLook, temporaryLook, wear } from '../world/closet.js'
 import { fitting } from './fitting.js'
 
 const css = (n) => '#' + n.toString(16).padStart(6, '0')
@@ -77,7 +77,7 @@ export function openWardrobe({ root, id, onLeave }) {
   <div class="closet-main">
    <div class="closet-mirror">
     <canvas tabindex="0" role="img" aria-label="当前搭配的预览，按左右方向键转动"></canvas>
-    <p class="closet-blank" hidden>这台设备暂时画不出预览，选好的衣服仍会保存。</p>
+    <p class="closet-blank" hidden>暂时无法显示预览，你仍然可以换装。</p>
     <div class="closet-poses" role="group" aria-label="预览姿态">
      ${Object.entries(poses)
        .map(
@@ -101,7 +101,7 @@ export function openWardrobe({ root, id, onLeave }) {
         )
         .join('')
     )}
-    <p class="closet-tip">点一下就会换上，并保存在这个浏览器里。同镇的旅人也能看到。</p>
+    <p class="closet-tip" role="status"></p>
    </div>
   </div>`
   for (const node of old) node.hidden = true
@@ -114,6 +114,12 @@ export function openWardrobe({ root, id, onLeave }) {
     mirror = null,
     open = true
   function paint() {
+    el('.closet-tip').textContent = temporaryLook()
+      ? '已换上，但浏览器未能保存。刷新后这次搭配会丢失。'
+      : ownLook()
+        ? '搭配已保存在这个浏览器里。同镇的旅人也能看到。'
+        : '点一下就会换上。同镇的旅人也能看到。'
+    mirror?.refresh()
     const names = { coat: coats[look.coat][0], scarf: scarves[look.scarf][0], hat: hats[look.hat] }
     for (const [part, name] of Object.entries(names)) el(`[data-name="${part}"]`).textContent = name
     for (const button of panel.querySelectorAll('[data-part]')) {
