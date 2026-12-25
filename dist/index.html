@@ -35,7 +35,7 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='12' fill='%230b1d31'/%3E%3Cpath d='M5 36 16 18 27 36M13 36 28 10 43 36H5M23 19 27 22 30 18 34 21' fill='none' stroke='%23fff6e1' stroke-width='2.5' stroke-linejoin='round'/%3E%3Cpath d='m38 5 1.5 5 5 1.5-5 1.5-1.5 5-1.5-5-5-1.5 5-1.5Z' fill='%23ffd487'/%3E%3C/svg%3E"
     />
-    <link rel="stylesheet" href="/assets/main-VSW7NQ5C.css" />
+    <link rel="stylesheet" href="/assets/main-3DHJY2QE.css" />
   </head>
   <body>
     <main id="world">
@@ -88,7 +88,24 @@
           <h1 id="name">雪峰镇</h1>
           <div class="count"><i></i><span id="status"></span></div>
         </div>
-        <button data-go="begin" class="ivory enter">步入小镇 <span>⟶</span></button>
+        <div class="village-actions">
+          <button data-go="summit" id="scenicRide" class="glass">
+            <svg
+              viewBox="0 0 26 26"
+              width="23"
+              height="23"
+              stroke="currentColor"
+              stroke-linejoin="round"
+              stroke-width="1.65"
+              stroke-linecap="round"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path d="M2 8 24 2M13 5v5M7 10h12l3 6v4l-2 2H6l-2-2v-4zM4 17h18M13 10v7M10 4l6-1.6" /></svg
+            >雪山缆车
+          </button>
+          <button data-go="begin" class="ivory enter">步入小镇 <span>⟶</span></button>
+        </div>
       </div>
       <div id="onFoot" hidden>
         <div id="frost" aria-hidden="true" hidden></div>
@@ -236,6 +253,6 @@
     <dialog id="panel" aria-labelledby="dialogTitle"></dialog>
     <div id="room" hidden></div>
     <div id="notify" role="status" hidden></div>
-    <script type="module" src="/assets/main-ZO5T2IPD.js"></script>
+    <script type="module" src="/assets/main-QVM4GZER.js"></script>
   </body>
 </html>

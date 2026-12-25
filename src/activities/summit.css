@@ -1,0 +1,472 @@
+/* 观景入口与原有进镇按钮共用一行，在窄屏给中文名称留足空间。 */
+.village-actions,
+#scenicRide {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  pointer-events: auto;
+}
+#scenicRide {
+  font-size: 16px;
+  padding: 14px 22px;
+  gap: 9px;
+  min-height: 56px;
+}
+#scenicRide svg {
+  color: #ffdb92;
+}
+@media (max-width: 740px) {
+  .village-actions {
+    gap: 9px;
+    margin-top: 20px;
+  }
+  #overlook .village-actions .enter,
+  #scenicRide {
+    margin-top: 0;
+    flex: 1;
+    justify-content: center;
+    gap: 7px;
+    font-size: 15px;
+    min-height: 51px;
+    padding: 10px;
+  }
+}
+@media (max-height: 490px) {
+  .village-actions {
+    margin-top: 8px;
+  }
+  #overlook .village-actions .enter,
+  #scenicRide {
+    min-height: 45px;
+    padding: 7px 15px;
+  }
+}
+#winter.summit {
+  --ivory: #fff0ce;
+  --dark: #091d31d9;
+  --shine: #ffe199;
+  --fine: inset 0 0 0 1px #fff3d337, 0 2px 16px #00102c36;
+  --base: calc(var(--foot) + 5px);
+}
+.s-window {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#00102d61, transparent 22%, transparent 68%, #02122588);
+  cursor: grab;
+  touch-action: none;
+}
+.s-window:active {
+  cursor: grabbing;
+}
+.s-top,
+.s-lens,
+.s-actions,
+.s-tip,
+.s-heading {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.s-top {
+  top: var(--top);
+  left: var(--edge);
+  color: #fff8e5;
+}
+.s-title {
+  filter: drop-shadow(0 1px 4px #051734);
+  line-height: 1.35;
+  pointer-events: none;
+}
+.s-title strong {
+  font-size: 18px;
+  letter-spacing: 0.06em;
+}
+.s-title small {
+  display: block;
+  margin-top: 4px;
+  color: var(--ivory);
+  font-size: 13px;
+}
+.s-top button,
+.s-actions button,
+.s-lens,
+.s-options > * {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: var(--dark);
+  border-radius: 32px;
+  min-height: 44px;
+  padding: 8px 17px;
+  box-shadow: var(--fine);
+  white-space: nowrap;
+  color: white;
+  font-size: 14px;
+  font-weight: 500;
+}
+.s-top button svg {
+  width: 16px;
+}
+#winter.summit > #music {
+  right: var(--edge);
+  top: var(--top);
+}
+.s-lens {
+  right: var(--edge);
+  top: 50%;
+  transform: translateY(-50%);
+  flex-direction: column;
+  gap: 0;
+  border-radius: 22px;
+  padding: 0;
+}
+.s-lens button {
+  min-width: 52px;
+  min-height: 44px;
+  font-size: 21px;
+}
+.s-lens button:first-child {
+  font-size: 12px;
+  padding: 8px;
+  border-bottom: 1px solid #fff3;
+}
+.s-lens output {
+  font-size: 12px;
+  color: var(--shine);
+}
+.s-heading {
+  top: var(--top);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 26px 0 15px;
+  height: 44px;
+  width: min(35%, 380px);
+  background: var(--dark);
+  border-radius: 30px;
+  font-size: 12px;
+  color: var(--ivory);
+  box-shadow: var(--fine);
+  gap: 25px;
+}
+.s-track {
+  flex: 1;
+  position: relative;
+  height: 2px;
+  border-radius: 3px;
+  background: #bed0e177;
+}
+.s-track i {
+  display: block;
+  height: 100%;
+  background: var(--shine);
+}
+.s-track button {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  min-width: 40px;
+  min-height: 42px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+}
+.s-track button::before {
+  content: '';
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #142f48;
+  border: 1px solid #bdccdb;
+  z-index: -1;
+}
+.s-track .s-taken::before {
+  background: #236c5e;
+  border-color: #9be9d0;
+}
+.s-track .s-here {
+  color: #0c2136;
+  font-weight: 700;
+}
+.s-track .s-here::before {
+  background: var(--shine);
+  border-color: white;
+  box-shadow: 0 0 0 4px #ffdd912b;
+}
+.s-actions,
+.s-tip {
+  left: 50%;
+  transform: translateX(-50%);
+  justify-content: center;
+}
+.s-actions {
+  bottom: var(--base);
+}
+.s-actions [data-trip='next'],
+.s-options a {
+  color: #102b44;
+  background: var(--ivory);
+  text-decoration: none;
+}
+.s-actions [data-trip='photo'] {
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  padding: 0;
+  background: #fffdf7;
+  color: #152f4a;
+  border: 4px solid #193346a6;
+  outline: 2px solid #fff;
+  margin: 0 6px;
+}
+.s-actions [data-trip='photo'] svg {
+  width: 26px;
+  height: 26px;
+}
+.s-actions [data-trip='photo'].s-ready {
+  background: var(--shine);
+  outline-color: var(--shine);
+  box-shadow: 0 0 22px #ffc05777;
+}
+.s-actions [data-trip='photo']:focus-visible {
+  outline-offset: 5px;
+}
+.s-actions button:active,
+.s-top button:active {
+  transform: scale(0.96);
+}
+.s-tip {
+  bottom: calc(var(--base) + 83px);
+  padding: 6px 15px;
+  text-shadow: 0 1px 4px #060f25;
+  color: #fff8e7;
+  background: #06182cb0;
+  font-size: 13px;
+  border-radius: 18px;
+  pointer-events: none;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  text-align: center;
+}
+.s-print {
+  position: absolute;
+  inset: 0;
+  background: #031528d9;
+  display: grid;
+  place-items: center;
+  padding: 14px;
+  z-index: 12;
+  overflow: auto;
+  touch-action: pan-y;
+}
+.s-print > div {
+  color: #15283c;
+  border-radius: 8px;
+  padding: 13px;
+  background: #fffaeb;
+  max-width: 100%;
+  box-shadow: 0 15px 80px #0006;
+}
+.s-print img {
+  display: block;
+  max-width: min(88vw, 940px);
+  max-height: calc(100svh - 180px);
+  margin: auto;
+  border-radius: 4px;
+  -webkit-touch-callout: default;
+}
+.s-caption,
+.s-options {
+  display: flex;
+  justify-content: space-between;
+  gap: 9px;
+  align-items: center;
+}
+.s-caption {
+  margin: 13px 1px 17px;
+  flex-wrap: wrap;
+}
+.s-caption strong {
+  font:
+    600 19px 'Songti SC',
+    serif;
+}
+.s-caption span {
+  font-size: 12px;
+  color: #755138;
+}
+.s-options a {
+  background: #1e6357;
+  color: white;
+}
+.s-options button {
+  background: #f8edd6;
+  color: #1a3043;
+}
+.s-options > * {
+  flex: 1;
+  box-shadow: none;
+}
+@media (max-width: 920px) {
+  .s-heading {
+    top: calc(var(--top) + 61px);
+    left: var(--edge);
+    width: 310px;
+    transform: none;
+  }
+}
+@media (max-width: 560px) {
+  #winter.summit {
+    --edge: 12px;
+  }
+  .s-top {
+    gap: 8px;
+  }
+  .s-top button {
+    padding: 5px 10px;
+    font-size: 12px;
+    gap: 2px;
+  }
+  .s-top button svg {
+    width: 14px;
+  }
+  .s-title strong {
+    font-size: 14px;
+  }
+  .s-title small {
+    font-size: 11px;
+  }
+  .s-heading {
+    width: min(290px, 100% - 24px);
+    top: calc(var(--top) + 55px);
+    height: 39px;
+  }
+  .s-actions {
+    width: 100%;
+    gap: 6px;
+  }
+  .s-actions button {
+    padding: 5px 10px;
+    font-size: 13px;
+    gap: 3px;
+  }
+  .s-actions button svg:not([data-trip='photo'] svg) {
+    width: 17px;
+  }
+  .s-actions [data-trip='photo'] {
+    width: 54px;
+    height: 54px;
+    margin: 0 3px;
+  }
+  .s-tip {
+    bottom: calc(var(--base) + 72px);
+    font-size: 12px;
+  }
+  .s-lens button {
+    min-width: 44px;
+  }
+}
+@media (max-height: 470px) {
+  #winter.summit {
+    --edge: 10px;
+    --base: var(--foot);
+  }
+  .s-heading {
+    top: var(--top);
+    left: auto;
+    right: calc(var(--edge) + 98px);
+    width: 242px;
+  }
+  .s-heading span {
+    display: none;
+  }
+  .s-track {
+    margin-left: 8px;
+  }
+  .s-tip {
+    bottom: calc(var(--base) + 65px);
+    font-size: 12px;
+  }
+  .s-actions [data-trip='photo'] {
+    width: 52px;
+    height: 52px;
+  }
+  .s-lens button {
+    min-height: 35px;
+  }
+  .s-caption {
+    margin: 8px 0;
+  }
+  .s-print img {
+    max-height: calc(100svh - 144px);
+  }
+}
+@media (max-height: 470px) and (max-width: 650px) {
+  .s-heading {
+    top: calc(var(--top) + 49px);
+    left: var(--edge);
+    width: 240px;
+  }
+}
+@media (max-width: 365px) {
+  .s-actions button {
+    font-size: 12px;
+    padding: 4px 8px;
+  }
+  .s-actions [data-trip='align'] svg,
+  .s-top button svg {
+    display: none;
+  }
+  .s-title small {
+    max-width: 142px;
+  }
+  #scenicRide svg {
+    width: 19px;
+  }
+  .s-caption strong {
+    font-size: 16px;
+  }
+}
+.s-stick {
+  display: none;
+}
+@media (any-pointer: coarse) {
+  .s-stick {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    left: var(--edge);
+    bottom: calc(var(--base) + 128px);
+    width: 88px;
+    height: 88px;
+    border-radius: 50%;
+    background: #10213e59;
+    box-shadow:
+      inset 0 0 0 1px #ffffff85,
+      0 0 0 4px #ffffff18;
+    touch-action: none;
+  }
+  .s-stick i {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: #fff1d7de;
+    box-shadow: 0 2px 8px #03122f52;
+  }
+}
+@media (any-pointer: coarse) and (max-height: 470px) {
+  .s-stick {
+    bottom: var(--base);
+    width: 76px;
+    height: 76px;
+  }
+}
+@media (any-pointer: coarse) and (max-height: 470px) and (max-width: 590px) {
+  .s-stick {
+    bottom: calc(var(--base) + 102px);
+  }
+}

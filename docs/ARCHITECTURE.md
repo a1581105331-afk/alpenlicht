@@ -14,6 +14,7 @@
 | 同一份布置怎样变成 3D 房间 | [src/room/room3d.js](../src/room/room3d.js) | `walkRoom`、`buildCards`、`roomWheel` |
 | 家具点下去会发生什么 | [src/room/room-use.js](../src/room/room-use.js) | `roomActions`、`use`、`seatFor` |
 | 换好的衣服怎样让别人看到 | [src/shared/look.js](../src/shared/look.js) | `isLook`、`dressed`、`wear` |
+| 缆车怎样接上步道、对准机位和拍照 | [src/activities/summit.js](../src/activities/summit.js) | `openSummit`、`hike`、`align`、`capture` |
 | 如何进入七桥护灯和月光冰壶 | [src/activities/winter.js](../src/activities/winter.js) | `openWinter`、`prepare`、`frame`、`close` |
 
 浏览器负责界面、Three.js 场景和输入。Node.js 在同一端口提供页面和 API，使用 SQLite 保存重启后仍要保留的内容。
@@ -24,7 +25,7 @@ flowchart LR
     UI["main.js · 页面和操作"]
     Room["room/ · 布置和留言"]
     View["world/ · 街景与镜头"]
-    Winter["activities/ · 七桥护灯和月光冰壶"]
+    Winter["activities/ · 雪山缆车、七桥护灯和月光冰壶"]
     Live["live.js · 实时连接"]
     UI --> Room
     UI --> View
@@ -64,7 +65,7 @@ flowchart LR
 1. [snow-input.js](../src/activities/snow-input.js) 区分快投和长按瞄准。[snowplay.js](../src/activities/snowplay.js) 的 `preview()` 预测弹道，`act()` 在松手时发起投掷。
 2. [live.js](../src/live.js) 通过 `GET /api/people?town=0` 这样的长连接取得 `hello` 事件。事件中的令牌只代表本次连接。投掷请求通过 `POST /api/people/snow` 发出。
 3. [presence.mjs](../server/presence.mjs) 的 `snow()` 处理投掷，`tickSnow()` 判定墙壁和目标。客户端和服务端都调用 [snow-flight.js](../src/shared/snow-flight.js)。实际命中由服务端确认，再通过 `snow` 事件通知同镇玩家。
-4. 浏览器根据事件绘制飞行、雪雾和减速效果。在线位置、飞行中的雪球、雪人和烟花保存在进程内存，重启后清空。小屋、留言、手作库存、照片和排行榜存在 SQLite 中。
+4. 浏览器根据事件绘制飞行、雪雾和减速效果。在线位置、飞行中的雪球、雪人和烟花保存在进程内存，重启后清空。小屋、留言、手作库存、小屋图片和排行榜存在 SQLite 中。
 
 **为什么有两种身份？** 住户由 Cookie 识别，街头的旅人由连接令牌识别。同一浏览器的两个标签页可以操作同一间房，却有各自的街头位置。测试两户人家时请使用隔离的浏览器会话。
 
@@ -108,6 +109,16 @@ flowchart LR
 5. [visitors.js](../src/world/visitors.js) 的 `receive()` 记下外观，走路和滑雪都通过 `dressed()` 取色，并共用 `headwear()` 画帽子。
 
 **新旧版本怎样共存？** `up` 每行的字段和次序没有变化，旧页面会忽略 `looks`，所有人按原来的默认配色显示。旧页面不发送 `look`，新页面同样按默认配色画它。更新期间，新页面若连到不认识 `look` 的旧服务端，会在第一次被拒绝后停止发送外观，走动照常同步。新编号传到旧页面时，只有不认识的那一项改用默认值。
+
+## 缆车、步道和取景怎样衔接
+
+观景台、地图和站长「栗子」共用 `data-go="summit"`。[main.js](../src/main.js) 按需加载 [summit.js](../src/activities/summit.js)，由 [walk.js](../src/world/walk.js) 的 `showSummit()` 将观光物件挂到当前镇，复用街景、相机和渲染器。单人观光期间街头状态为 `away`，音乐沿用本镇曲目。退出时移除临时物件、释放共享资源并恢复原场景。
+
+- **乘车与徒步。** [summit-line.js](../src/activities/summit-line.js) 的 `cableAt()` 给出车厢地板中心。上下行两车共享 [summit-car.js](../src/activities/summit-car.js) 的网格。上站与步道起点重合。首次下车时，[summit-trail.js](../src/activities/summit-trail.js) 按路线样本生成步道，行走和侧移使用同一组样本。
+- **机位。** [summit-route.js](../src/activities/summit-route.js) 按弧长定位。前三处机位针对 [peaks.js](../src/world/peaks.js) 里的[生成全景](../MOUNTAINS.md)设置朝向与视场角。第四处直接复制 `districts[town].view`，对齐时隐藏步道。手动构图由 `composed()` 校验眼睛位置、水平夹角、俯仰角和视场角，只有第一人称计入机位进度。
+- **照片与进度。** `capture()` 在渲染后直接从画布导出 JPEG，界面按钮不会入镜。关闭预览时清除图片与下载链接。对齐后拍摄成功就设置对应位，四个机位共用 `localStorage` 中的 `alpen.summit.v1.<镇号>`。禁用存储时只在本次观光中记住进度。照片和进度均不提交给服务端。
+
+修改索道或机位后，运行 `node --test test/summit.test.mjs` 检查车窗视野、两车交会、路线长度、侧移边界与开场构图。替换远景时还要在浏览器中逐镇检查峰顶、冰瀑和月亮是否入镜，并试拍和下载。
 
 ## 两个小镇挑战怎样运行
 

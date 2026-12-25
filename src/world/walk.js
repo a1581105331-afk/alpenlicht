@@ -1094,6 +1094,38 @@ export function walk({
     challenge = frame
     renderer.renderLists.dispose()
   }
+  /**
+   * 临时把山路挂到当前小镇。继续使用同一个镜头和小镇的实时灯光，不重建街区或另开渲染器。
+   * @param {T.Group} excursion 仅本次观光存在的物体。
+   * @param {Function} frame 观光控制器，绘制一帧后可立即读取画布拍照。
+   * @returns {Function} 移除观光物件并恢复街道镜头。
+   */
+  function showSummit(excursion, frame) {
+    w.scene.add(excursion)
+    function paint(view, figure, dt, outside) {
+      setCamera(...view)
+      time += dt
+      if (!reduce) {
+        if (outside) flakes(dt, cam.position, time)
+        w.animate(dt)
+      }
+      w.panorama.position.copy(cam.position)
+      w.sky.position.copy(cam.position)
+      if (figure) {
+        figure.id = identity
+        figure.look = ownLook()
+        figure.alt = figure.y - w.heightAt(figure.x, figure.z)
+      }
+      people.draw(dt, reduce ? 1 : time, cam, figure)
+      renderer.render(w.scene, cam)
+    }
+    showChallenge((renderer, dt, aspect) => frame(dt, paint, renderer.domElement, aspect))
+    return () => {
+      w.scene.remove(excursion)
+      showChallenge(null)
+      settle = true
+    }
+  }
   let elapsed = 0,
     frames = 0
   function render(ms) {
@@ -1187,6 +1219,7 @@ export function walk({
     startRace,
     endRace,
     showChallenge,
+    showSummit,
     whoami: () => identity,
     portraits(list) {
       for (const [index, canvas, yaw] of list) portrait(renderer, w, index, canvas, yaw)

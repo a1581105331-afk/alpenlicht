@@ -34,7 +34,7 @@ export function mountMusic(getTown) {
       town: getTown(),
       room: !room.hidden,
       race: !race.hidden,
-      winter: !winter.hidden,
+      winter: !winter.hidden && !winter.classList.contains('summit'),
     })
     player.sync(scene, away || document.hidden, !winter.hidden && winter.dataset.phase === 'pause')
   }

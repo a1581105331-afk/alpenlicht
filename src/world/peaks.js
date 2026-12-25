@@ -18,7 +18,7 @@ export function addPeaks(T, scene, town, source) {
   let image
   function mount(im) {
     const canvas = document.createElement('canvas')
-    const w = (canvas.width = Math.min(im.width, 2048))
+    const w = (canvas.width = Math.min(im.width, 2304))
     const h = (canvas.height = Math.round((w * im.height) / im.width))
     const c = canvas.getContext('2d')
     c.drawImage(im, 0, 0, w, h)
@@ -30,12 +30,6 @@ export function addPeaks(T, scene, town, source) {
       c.fillStyle = g
       c.fillRect(0, 0, w, h)
     }
-    fade(w, 0, [
-      [0, 0],
-      [0.08, 1],
-      [0.92, 1],
-      [1, 0],
-    ])
     fade(0, h, [
       [0, 0],
       [0.14, 1],
@@ -49,15 +43,25 @@ export function addPeaks(T, scene, town, source) {
       [1.95, 0.646, 0.615, 0.14],
       [2.15, 0.72, 0.705, 0.045],
     ][town]
-    const geo = new T.PlaneGeometry(1, 1, 112, 32)
+    // 长焦取景能看到原先藏在山脚下的图片边界。保留中间 112 段的取景比例，
+    // 两侧各延续一小段向下弯的山脊，再在前景林带后淡出，避免峭壁在半空消失。
+    map.wrapS = T.MirroredRepeatWrapping
+    const geo = new T.PlaneGeometry(1, 1, 152, 32)
     const { position, uv } = geo.attributes
+    const tint = new Float32Array(position.count * 4).fill(1)
     for (let i = 0; i < position.count; i++) {
-      const lon = (uv.getX(i) - 0.5) * arc + yaw,
-        lat = (uv.getY(i) - 1 + offset) * height
+      const u = (uv.getX(i) * 152 - 20) / 112
+      uv.setX(i, u)
+      const tail = (Math.max(0, Math.abs(u - 0.5) - 0.5) * 112) / 20
+      const lon = (u - 0.5) * arc + yaw,
+        lat = (uv.getY(i) - 1 + offset) * height - 0.55 * tail * tail
+      tint[4 * i + 3] = Math.min(1, Math.max(0, (1 - tail) * 2.3))
       const r = 452 * Math.cos(lat)
       position.setXYZ(i, Math.sin(lon) * r, Math.sin(lat) * 452, -Math.cos(lon) * r)
     }
+    geo.setAttribute('color', new T.BufferAttribute(tint, 4))
     const m = new T.MeshBasicMaterial({
+      vertexColors: true,
       map,
       side: T.FrontSide,
       fog: false,

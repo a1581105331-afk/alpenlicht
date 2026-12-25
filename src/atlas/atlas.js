@@ -6,6 +6,7 @@ import { panAndZoom } from './atlas-controls.js'
 import './atlas.css'
 
 const icons = {
+  gondola: 'M2 8 22 2M12 5v5M6 10h12l3 6v4l-2 2H5l-2-2v-4zM3 17h18M12 10v7',
   tower: 'M6 22V9h12v13M12 2l7 7H5L12 2M12 12a3 3 0 1 0 .01 0M12 13v2h1M10 22v-2h4v2',
   cup: 'M4 9h13v5a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6V9m13 1h2a3 3 0 0 1 0 6h-2M8 6Q6 4 8 2m5 4q-2-2 0-4',
   lamp: 'M6 6h12l2 6-2 6H6l-2-6 2-6M9 6V3h6v3M9 10v4m6-4v4m-3 4v4',
@@ -90,7 +91,7 @@ export function openAtlas({ engine, t, profile, houses, state, popup, panel, con
     <div class="a-tabs" role="group" aria-label="显示地图图层">${tabs.map((label, i) => `<button data-layer="${i}">${label}</button>`).join('')}</div>
     <div class="a-index"></div>
     <div class="a-card" aria-live="polite"></div>
-    <div class="a-links"><button data-go="view">${icon('view')}观景台</button><button data-go="ski">${icon('mount')}滑雪</button><button data-go="home">${icon('home')}${state().me ? (local ? '我的小屋' : '回家') : '入住'}</button></div>
+    <div class="a-links"><button data-go="view">${icon('view')}观景台</button><button data-go="summit">${icon('gondola')}缆车</button><button data-go="ski">${icon('mount')}滑雪</button><button data-go="home">${icon('home')}${state().me ? (local ? '我的小屋' : '回家') : '入住'}</button></div>
   </div>
  </div>`
   )
