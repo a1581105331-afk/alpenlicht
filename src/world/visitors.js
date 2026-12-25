@@ -1,10 +1,10 @@
 /** @file 同镇玩家的匿名昵称、姿态插值与合批绘制。 */
 
 import { guides } from '../activities/guides.js'
+import { coats, dressed, scarves } from '../shared/look.js'
 import * as T from 'three'
-const palette = [0xcf3134, 0x188877, 0xf49a24, 0x3d70b6, 0xae4570, 0x89ae40]
 const winterNames = ['雪狐', '冬鹿', '白熊', '山雀', '雪兔', '松鼠']
-const style = (id) => parseInt(id.slice(-2), 16) % palette.length || 0
+const style = (id) => parseInt(id.slice(-2), 16) % winterNames.length || 0
 
 /**
  * 用实时连接标识生成在本次连接中稳定的昵称。
@@ -176,6 +176,64 @@ export function visitors(scene, heightAt, hosts = guides) {
     cream = 0xfff4da,
     ink = 0x0c1627
   const flex = {}
+  // 走路和滑雪共用同一套帽子，坐标以头部中心为原点，前方为 -Z。
+  function headwear(hat, coat, scarf) {
+    const oval = (...args) => piece(soft, head, ...args)
+    const fur = 0xfff2d0
+    if (hat === 'santa') {
+      const red = 0xc9252c
+      oval(red, 0, 0.21, 0, 0.306, 0.235, 0.296)
+      oval(red, 0.045, 0.392, 0.035, 0.213, 0.155, 0.208)
+      oval(red, 0.142, 0.482, 0.075, 0.143, 0.102, 0.139, 0, -0.42)
+      oval(red, 0.242, 0.452, 0.108, 0.097, 0.077, 0.094, 0, -0.95)
+      oval(fur, 0.317, 0.367, 0.129, 0.088, 0.09, 0.088)
+      oval(fur, 0, 0.112, 0, 0.334, 0.101, 0.336)
+    } else if (hat === 'trapper') {
+      oval(coat, 0, 0.206, 0, 0.312, 0.243, 0.302)
+      oval(fur, 0, 0.104, 0.012, 0.327, 0.083, 0.322)
+      oval(fur, 0, 0.192, -0.224, 0.215, 0.126, 0.108)
+      for (const s of sides) {
+        oval(coat, s * 0.297, -0.058, 0.042, 0.074, 0.212, 0.156)
+        oval(fur, s * 0.302, -0.223, 0.026, 0.079, 0.074, 0.143)
+      }
+    } else if (hat === 'beret') {
+      oval(coat, 0, 0.158, 0, 0.309, 0.092, 0.298)
+      oval(coat, 0.052, 0.27, 0.022, 0.376, 0.128, 0.353, 0, -0.17)
+      oval(coat, 0.076, 0.406, 0.022, 0.025, 0.055, 0.025)
+    } else if (hat === 'bear') {
+      oval(coat, 0, 0.214, 0, 0.312, 0.247, 0.302)
+      oval(coat, 0, 0.109, 0, 0.323, 0.081, 0.325)
+      for (const s of sides) {
+        oval(coat, s * 0.213, 0.418, 0.012, 0.103, 0.105, 0.064)
+        oval(fur, s * 0.215, 0.42, -0.036, 0.061, 0.062, 0.032)
+      }
+    } else if (hat === 'muffs') {
+      for (let i = 1; i < 10; i++) {
+        const a = (i * Math.PI) / 10
+        piece(
+          hard,
+          head,
+          navy,
+          0.317 * Math.cos(a),
+          0.327 * Math.sin(a),
+          0,
+          0.108,
+          0.032,
+          0.07,
+          0,
+          a - Math.PI / 2
+        )
+      }
+      for (const s of sides) {
+        oval(scarf, s * 0.313, 0.005, 0, 0.083, 0.142, 0.139)
+        oval(fur, s * 0.363, 0.005, 0, 0.045, 0.084, 0.082)
+      }
+    } else {
+      oval(coat, 0, 0.218, 0, 0.303, 0.253, 0.293)
+      oval(fur, 0, 0.109, 0, 0.324, 0.092, 0.327)
+      oval(fur, 0, 0.469, 0, 0.108, 0.111, 0.11)
+    }
+  }
   function skier(run, time, close, localDt) {
     const { x, z, id, yaw, spin = 0, alt = 0, air = alt, flip = 0, grab = 0, speed = 7, tumble = 0 } = run
     const y = heightAt(x, z),
@@ -237,9 +295,9 @@ export function visitors(scene, heightAt, hosts = guides) {
     root.position.sub(dir.set(0, 0.8, 0).applyQuaternion(root.quaternion))
     root.updateMatrix()
 
-    const color = style(id),
-      coat = palette[color],
-      scarf = color === 2 ? 0xed3f35 : 0xffc444
+    const worn = dressed(id, run.look),
+      coat = coats[worn.coat][1],
+      scarf = scarves[worn.scarf][1]
     const slip = ease((1 - tumble) * 5) * ease(tumble * 2.15)
     const fold = clamp(charge + 0.95 * compression)
     const tuck = clamp(grab + 0.66 * flight * Math.abs(Math.sin(0.5 * flip)))
@@ -259,7 +317,7 @@ export function visitors(scene, heightAt, hosts = guides) {
     )
     const roll = -0.34 * bank - 0.31 * grab - 0.71 * slip
     // 倒滑时打开肩部，视线仍朝下坡。
-    const look = (color % 2 ? 1 : -1) * backward * (1 - slip)
+    const look = (style(id) % 2 ? 1 : -1) * backward * (1 - slip)
     frame(torso, root, shift, waist, setback, bend, 0.18 * bank - 0.34 * grab + 0.69 * look, roll)
     for (const s of sides) {
       const inside = s * bank,
@@ -368,10 +426,8 @@ export function visitors(scene, heightAt, hosts = guides) {
     )
     piece(soft, head, 0x462e28, 0, 0, 0, 0.292, 0.289, 0.276)
     piece(soft, head, 0xffbd88, 0, -0.015, -0.076, 0.268, 0.255, 0.257)
-    piece(soft, head, coat, 0, 0.183, 0, 0.32, 0.264, 0.314)
-    piece(soft, head, cream, 0, 0.118, 0, 0.336, 0.093, 0.329)
+    headwear(worn.hat, coat, scarf)
     piece(soft, head, navy, 0, 0.046, 0, 0.336, 0.083, 0.318)
-    piece(soft, head, cream, 0, 0.448, 0.015, 0.116, 0.119, 0.115)
     piece(soft, head, ink, 0, 0.016, -0.238, 0.306, 0.134, 0.144)
     piece(soft, head, 0x42b6d3, 0, 0.014, -0.286, 0.283, 0.104, 0.116)
     if (close) {
@@ -382,14 +438,14 @@ export function visitors(scene, heightAt, hosts = guides) {
         piece(soft, head, 0xe5fcff, s * 0.126, 0.046, -0.386, 0.032, 0.012, 0.014, 0, 0.63)
       }
       piece(soft, head, 0x903528, 0, -0.151, -0.298, 0.048, 0.022, 0.017)
-      piece(soft, head, scarf, 0, 0.293, 0, 0.298, 0.038, 0.292)
     }
   }
   function person(run, time, close = true, localDt) {
     if (run.action === 'ski') return skier(run, time, close, localDt)
     const { id, x, z, yaw, alt = 0, spin = 0, action } = run
-    const coat = palette[style(id)],
-      scarf = style(id) % 3 === 2 ? 0xa42623 : 0xffc34c
+    const worn = dressed(id, run.look),
+      coat = coats[worn.coat][1],
+      scarf = scarves[worn.scarf][1]
     const step = action === 'walk' ? Math.sin(time * (run.pace || 9.7)) : 0
     const y = heightAt(x, z)
     root.position.set(x, y + 0.012, z)
@@ -468,9 +524,8 @@ export function visitors(scene, heightAt, hosts = guides) {
     }
     oval(scarf, 0, h - 0.241, bend, 0.339, 0.106, 0.331)
     piece(hard, root, scarf, -0.133, h - 0.322, bend + 0.386, 0.124, 0.412, 0.069, -0.99, 0.2 + step * 0.21)
-    oval(coat, 0, h + 0.218, bend, 0.303, 0.253, 0.293)
-    oval(cream, 0, h + 0.109, bend, 0.324, 0.092, 0.327)
-    oval(cream, 0, h + 0.469, bend, 0.108, 0.111, 0.11)
+    frame(head, root, 0, h, bend)
+    headwear(worn.hat, coat, scarf)
   }
   const carrot = pool(new T.ConeGeometry(1, 1, 10), 8),
     cap = pool(new T.CylinderGeometry(0.97, 1, 1, 18), 90)
@@ -555,7 +610,8 @@ export function visitors(scene, heightAt, hosts = guides) {
     }
   }
   // up 的字段顺序由服务端的多人同步协议定义，滑雪专属字段追加在基础姿态之后。
-  function receive({ up = [], gone = [] }, me) {
+  // looks 只在旅人上街或换装时出现，旧服务端不会发送，此时沿用默认配色。
+  function receive({ up = [], gone = [], looks = [] }, me) {
     for (const key of gone) remote.delete(key)
     for (const [
       id,
@@ -580,8 +636,13 @@ export function visitors(scene, heightAt, hosts = guides) {
       if (action === 'ski' && flip !== undefined)
         Object.assign(goal, { flip, lean, grab, air, skiPitch, tumble, charge, isGap })
       // 大幅跳转直接更新位置，避免插值把刚传送的玩家带过房屋或山壁。
-      if (!p || Math.hypot(p.x - x, p.z - z) > (action === 'ski' ? 9 : 4)) remote.set(id, { ...goal, goal })
+      if (!p || Math.hypot(p.x - x, p.z - z) > (action === 'ski' ? 9 : 4))
+        remote.set(id, { ...goal, goal, look: p?.look })
       else p.goal = goal
+    }
+    for (const [id, coat, scarf, hat] of looks) {
+      const p = remote.get(id)
+      if (p) p.look = { coat, scarf, hat }
     }
   }
   function draw(dt, time, cam, local, litRemote) {

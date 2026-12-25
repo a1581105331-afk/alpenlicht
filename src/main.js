@@ -11,8 +11,10 @@ import './activities/winter.css'
 import { lodgeNotes } from './atlas/atlas-points.js'
 import './room/room.css'
 import './room/stroll.css'
+import './room/wardrobe.css'
 import { districts } from './world/districts.js'
 import { walk } from './world/walk.js'
+import { ownLook } from './world/closet.js'
 import { mountMusic } from './music.js'
 const $ = (s) => document.getElementById(s)
 const terrain = $('world'),
@@ -783,6 +785,7 @@ const link = live({
     atlasRefresh?.()
   },
   receive: fun.receive,
+  look: ownLook,
   occupancy(towns) {
     if (!busy && room.hidden && state.me && !towns[state.me.home].busy.includes(state.me.room)) {
       api('/api/state')

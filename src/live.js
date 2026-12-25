@@ -10,10 +10,11 @@
  * @param {Function} options.occupancy 合并各镇的入住和亮灯摘要。
  * @param {Function} options.online 更新连接状态和同镇的其他旅人数量。
  * @param {Function} options.receive 接收同镇玩家送来的礼物。
+ * @param {Function} options.look 读取玩家自选的外观，从未选过时为空。
  * @returns {{connect: Function, visibility: Function, snow: Function, fire: Function, send: Function}}
  *   重连、页面可见性处理、玩雪、烟花和赠礼接口。
  */
-export function live({ api, engine, town, isOutside, occupancy, online, receive }) {
+export function live({ api, engine, town, isOutside, occupancy, online, receive, look }) {
   let stream,
     token,
     interval,
@@ -21,7 +22,9 @@ export function live({ api, engine, town, isOutside, occupancy, online, receive 
     hideTimer,
     sending = false,
     last = '',
-    stamp = 0
+    stamp = 0,
+    worn = '',
+    plain = false
   function status() {
     online(!!token, engine()?.friends().length || 0)
   }
@@ -30,6 +33,8 @@ export function live({ api, engine, town, isOutside, occupancy, online, receive 
     token = ''
     last = ''
     stamp = 0
+    worn = ''
+    plain = false
     sending = false
     engine()?.resetPeople()
     status()
@@ -42,7 +47,8 @@ export function live({ api, engine, town, isOutside, occupancy, online, receive 
     reset()
   }
   /**
-   * 每 200 毫秒检查一次位置，只在状态变化或静止满 10 秒时上报。
+   * 每 200 毫秒检查一次位置，只在状态变化、换装或静止满 10 秒时上报。
+   * 外观只随连接后的首次上报和换装发送。旧服务端拒绝这个字段时，本次连接不再发送，走动照常同步。
    * 旧请求可能在切镇之后才完成，只有相同令牌的响应可以更新上报时间。
    * @returns {Promise<void>} 当前帧已处理，令牌过期时发起重连。
    */
@@ -50,16 +56,21 @@ export function live({ api, engine, town, isOutside, occupancy, online, receive 
     if (sending || !token) return
     const pose = isOutside() ? engine().pose() : { action: 'away' }
     const key = JSON.stringify(pose, (k, v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v))
-    if (last === key && Date.now() - stamp < 10000) return
+    const outfit = plain ? null : look()
+    const tag = outfit ? JSON.stringify(outfit) : ''
+    const change = tag !== worn && tag
+    if (!change && last === key && Date.now() - stamp < 10000) return
     sending = true
     const prev = token
     try {
-      await api('/api/people', 'POST', { token, ...JSON.parse(key) })
+      await api('/api/people', 'POST', { token, ...JSON.parse(key), ...(change && { look: outfit }) })
       if (token === prev) {
         last = key
         stamp = Date.now()
+        if (change) worn = tag
       }
     } catch (e) {
+      if (prev === token && change && e.code === 'invalid') plain = true
       if (prev === token && e.code === 'offline') connect()
     } finally {
       if (prev === token) sending = false

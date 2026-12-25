@@ -6,6 +6,8 @@ const tau = Math.PI * 2
 const wave = Math.sin
 const streaks = 2048
 
+const SLEEVE = 0x146c63
+
 // 手套使用静态着色网格，所有点火者通过实例变换共用火棒几何体。
 function model(mitten) {
   const globe = new T.SphereGeometry(1, 12, 8),
@@ -17,7 +19,8 @@ function model(mitten) {
     normal = new T.Matrix3()
   const pos = [],
     ink = [],
-    idx = []
+    idx = [],
+    shade = []
   const light = new T.Vector3(-0.38, 0.89, 0.3).normalize()
   function add(geo, col, x, y, z, w, h, d, angle = 0, fire = false) {
     part.position.set(x, y, z)
@@ -32,6 +35,7 @@ function model(mitten) {
       n.fromBufferAttribute(geo.attributes.normal, i).applyMatrix3(normal).normalize()
       const power = fire ? 1 : 0.42 + 0.83 * Math.max(0, n.dot(light)) + 0.16 * n.z
       pos.push(p.x, p.y, p.z)
+      shade.push(power)
       ink.push(c.r * power, c.g * (power * 0.94 + 0.02), c.b * (power * 0.73 + 0.12))
     }
     for (const i of geo.index.array) idx.push(i + first)
@@ -41,7 +45,7 @@ function model(mitten) {
       cream = 0xfff4db,
       gold = 0xffb946
     // 手腕从右侧伸入，避开底部操作栏。
-    add(cylinder, 0x146c63, 0.85, -0.189, 0, 0.069, 1.55, 0.062, 1.362)
+    add(cylinder, SLEEVE, 0.85, -0.189, 0, 0.069, 1.55, 0.062, 1.362)
     for (const [x, l, c] of [
       [0.152, 0.012, cream],
       [0.135, 0.008, gold],
@@ -74,11 +78,14 @@ function model(mitten) {
       add(cylinder, c, 0, (lo + hi) / 2, 0, r, hi - lo, r, 0, lo > 0.89)
     }
   }
+  const cuff = cylinder.attributes.position.count
   for (const src of [globe, cube, cylinder]) src.dispose()
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   geo.setAttribute('color', new T.Float32BufferAttribute(ink, 3))
   geo.setIndex(idx)
+  // 衣袖最先加入网格，换外套时只重算这一段的顶点颜色。
+  if (mitten) geo.userData.sleeve = shade.slice(0, cuff)
   return geo
 }
 
@@ -180,7 +187,19 @@ export function createSparklers(scene, reduce) {
     base = new T.Vector3(),
     up = new T.Vector3(0, 1, 0),
     dir = new T.Vector3()
-  const view = new T.Matrix4()
+  const view = new T.Matrix4(),
+    cloth = new T.Color()
+  let worn = SLEEVE
+  function dye(coat) {
+    if (worn === coat) return
+    worn = coat
+    cloth.setHex(coat)
+    const color = hand.geometry.attributes.color
+    hand.geometry.userData.sleeve.forEach((power, i) =>
+      color.setXYZ(i, cloth.r * power, cloth.g * (power * 0.94 + 0.02), cloth.b * (power * 0.73 + 0.12))
+    )
+    color.needsUpdate = true
+  }
   function wand(radius) {
     dir.subVectors(tip, base)
     rod.position.copy(base)
@@ -233,9 +252,10 @@ export function createSparklers(scene, reduce) {
    * @param {import("three").PerspectiveCamera} cam 当前相机。
    * @param {boolean} local 自己是否正在点火。
    * @param {Object[]} remote 正在点火的其他玩家姿态。
+   * @param {number} [coat] 自选外套的颜色，没有选过时保持原来的绿色衣袖。
    * @returns {void}
    */
-  function tick(time, cam, local, remote) {
+  function tick(time, cam, local, remote, coat = SLEEVE) {
     const t = reduce ? 1.713 : time
     hand.visible = local
     wands.count = 0
@@ -248,6 +268,7 @@ export function createSparklers(scene, reduce) {
       }
     }
     if (local) {
+      dye(coat)
       // 以相机空间定位棒尖，使其在竖屏和宽屏上的相对位置一致。
       const z = Math.max(0.21, cam.near * 1.9),
         h = (2 * z) / cam.projectionMatrix.elements[5],

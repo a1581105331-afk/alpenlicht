@@ -1,0 +1,1 @@
+import{f as a}from"./chunk-ZEQHSEPR.js";var c="alpenlicht-look",t=null;try{let o=JSON.parse(localStorage.getItem(c));a(o)&&(t=o)}catch{}var f=()=>t;function n(o){if(a(o)){t={coat:o.coat,scarf:o.scarf,hat:o.hat};try{localStorage.setItem(c,JSON.stringify(t))}catch{}}}export{f as a,n as b};

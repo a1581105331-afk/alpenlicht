@@ -4,6 +4,7 @@ import * as T from 'three'
 import { visitors } from '../world/visitors.js'
 import { chaseCamera, dragPitch, BODY } from '../world/camera.js'
 import { thirdPerson, chooseView } from '../world/view.js'
+import { ownLook } from '../world/closet.js'
 import { drawShell } from './room-shell.js'
 import { SPACE, roomPaths, blockedWalls } from './room-space.js'
 import { paint, textureOf, buildCards } from './room-cards.js'
@@ -260,7 +261,7 @@ export async function walkRoom({ stage, pieces, theme, building, id, onBreak }) 
   on(toggle, 'click', switchView)
   // 焦点在界面内时按键不再传给平面编辑器，Tab 和 Esc 仍交给它处理焦点循环和返回。
   function press(e) {
-    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
+    if (stage.hidden || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
     if (e.code === 'KeyV' && !e.repeat) switchView()
     if (!MOVES.includes(e.code)) return
     e.preventDefault()
@@ -322,10 +323,13 @@ export async function walkRoom({ stage, pieces, theme, building, id, onBreak }) 
   }
   function render(ms) {
     raf = requestAnimationFrame(render)
-    if (document.hidden) {
+    // 打开衣柜时房间已经隐藏，不必继续绘制。
+    if (document.hidden || stage.hidden) {
       lastT = 0
       return
     }
+    // 隐藏期间窗口大小可能变过，恢复时重新取一次。
+    if (!lastT) resize()
     const diff = ms - lastT
     if (diff < 15) return
     // 与街上相同，持续低帧率时才降低像素比。
@@ -381,6 +385,7 @@ export async function walkRoom({ stage, pieces, theme, building, id, onBreak }) 
     self.x = px
     self.z = pz
     self.yaw = heading
+    self.look = ownLook()
     self.action = moving ? 'walk' : 'idle'
     people.draw(dt, reduce ? 1 : time, cam, visible ? self : null)
     renderer.render(scene, cam)
