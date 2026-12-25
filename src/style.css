@@ -242,15 +242,30 @@ nav,
   align-items: center;
   gap: 6px;
   position: absolute;
+  z-index: 1;
   left: var(--pad);
   top: calc(138px + env(safe-area-inset-top));
-  min-height: 39px;
+  min-height: 40px;
   font-size: 13px;
   padding: 7px 13px;
 }
 #perspective span {
   display: block;
   margin: 0;
+}
+/* 文字提示下一次切换的目标，读屏用固定名称和按下状态说明当前视角。 */
+#perspective[aria-pressed='false'] .toFirst,
+#perspective[aria-pressed='true'] .toThird {
+  display: none;
+}
+#perspective kbd {
+  font: 12px system-ui;
+  color: #caf4ff;
+}
+@media (pointer: coarse), (max-width: 740px), (max-height: 545px) {
+  #perspective kbd {
+    display: none;
+  }
 }
 #perspective.live {
   background: #1d4d6bf0;
@@ -649,10 +664,37 @@ nav,
     font-size: 10px;
   }
 }
-/* 矮横屏的音乐按钮回到品牌右侧，视角按钮随之上移，不碰摇杆。 */
-@media (max-width: 710px) and (max-height: 355px) and (min-width: 500px) {
+/* 矮横屏把视角切换移到顶栏，在摇杆上方为「进入小屋」留出位置。 */
+@media (max-height: 545px) {
   #perspective {
-    top: calc(138px + env(safe-area-inset-top));
+    top: calc(24px + env(safe-area-inset-top));
+    left: calc(var(--pad) + 258px);
+    font-size: 12px;
+    padding: 7px 10px;
+  }
+  @media (max-width: 780px) {
+    #perspective svg {
+      display: none;
+    }
+  }
+  @media (max-width: 740px) {
+    #perspective {
+      left: calc(var(--pad) + 202px);
+    }
+  }
+  @media (max-width: 600px) {
+    #perspective {
+      top: calc(17px + env(safe-area-inset-top));
+    }
+  }
+  /* 顶栏最窄时仅在街上用视角按钮替换标志，观景台保留标志。 */
+  @media (max-width: 540px) {
+    #world.walking .brand {
+      visibility: hidden;
+    }
+    #perspective {
+      left: 12px;
+    }
   }
 }
 @media (max-width: 359px) {

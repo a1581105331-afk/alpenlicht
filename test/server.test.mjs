@@ -27,6 +27,7 @@ async function village(t, options = {}) {
   writeFileSync(join(distDir, 'assets', 'main.js'), 'hello')
   writeFileSync(join(distDir, 'assets', 'main.js.gz'), gzipSync('hello'))
   writeFileSync(join(distDir, 'assets', 'cabin-example.mp3'), 'mock')
+  writeFileSync(join(distDir, 'assets', 'camera-test.grid'), gzipSync('grid'))
   let clock = Date.now(),
     server,
     url
@@ -628,6 +629,11 @@ test('serves build only, negotiates precompressed JS and honors validators', asy
   assert.equal(music.headers.get('content-type'), 'audio/mpeg')
   assert.match(music.headers.get('cache-control'), /immutable/)
   assert.equal(await music.text(), 'mock')
+  const grid = await fetch(url + '/assets/camera-test.grid')
+  assert.equal(grid.headers.get('content-type'), 'application/octet-stream')
+  assert.equal(grid.headers.get('content-encoding'), null)
+  assert.match(grid.headers.get('cache-control'), /immutable/)
+  assert.deepEqual(Buffer.from(await grid.arrayBuffer()), gzipSync('grid'))
   for (const name of ['server.mjs', 'data/village.sqlite', 'assets/main.js.gz', '%2e%2e%2fserver.mjs']) {
     assert.equal((await fetch(url + '/' + name)).status, 404)
   }

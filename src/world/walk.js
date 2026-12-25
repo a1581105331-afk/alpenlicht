@@ -17,7 +17,7 @@ import { districts } from './districts.js'
 import { festival } from '../activities/events.js'
 import { doorAt, navigatorFor } from './paths.js'
 import { chaseCamera, dragPitch } from './camera.js'
-import { solidsFor } from './solids.js'
+import { loadSolids } from './solids.js'
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const nearAngle = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
 // 镜头离角色不足这个长度（米）时会贴进帽子里，此时按第一人称显示。
@@ -190,12 +190,13 @@ export function walk({
   let third = savedView(),
     chase = chaseCamera(),
     solids = null,
+    gridRequest = null,
     settle = true,
     shown = 0,
-    turn = 0,
-    round = []
+    turn = 0
   const self = { spin: 0 },
-    posts = guides.map(({ x, z }) => ({ x, z, r: 0.55, h: 2.4 }))
+    round = [],
+    posts = guides.map(({ x, z }) => ({ x, z, r: 0.55, top: 0 }))
   const tags = document.getElementById('nametags'),
     point = new T.Vector3()
   const signs = guides.map(({ name, role }, i) => {
@@ -217,7 +218,8 @@ export function walk({
     cloud,
     showCount = 0,
     firing = false
-  let currentGuide = -1
+  let currentGuide = -1,
+    screenHeight = 0
   function sightline(g) {
     const dx = px - g.x,
       dz = py - g.z,
@@ -245,13 +247,23 @@ export function walk({
       }
       tag.hidden = false
       tag.style.left = clamp(50 + point.x * 50, 16, 84) + '%'
-      tag.style.top = clamp(50 - point.y * 50, 22, 73) + '%'
+      const top = clamp(50 - point.y * 50, 22, 73)
+      tag.style.top = top + '%'
+      // 矮屏上方优先留给操作栏，隐藏重叠的文字气泡，雪人本身仍可点击或按 E 交谈。
+      tag.classList.toggle('underToolbar', screenHeight <= 520 && (top * screenHeight) / 100 < 158)
     }
 
     let n = 0
+    const marked = snow.markedPlayer()
     if (!race && !sky && fly === null)
       for (const { id, x, z, action } of people.remote.values()) {
-        if (action === 'ski' || Math.hypot(x - px, z - py) > 14 || !nav.clear([px, py], [x, z])) continue
+        if (
+          id === marked ||
+          action === 'ski' ||
+          Math.hypot(x - px, z - py) > 14 ||
+          !nav.clear([px, py], [x, z])
+        )
+          continue
         point.set(x, w.heightAt(x, z) + 2.26, z).project(cam)
         if (point.z > 1 || point.z < 0 || Math.abs(point.x) > 0.97 || Math.abs(point.y) > 0.9) continue
         let tag = tags.children[n++]
@@ -300,7 +312,36 @@ export function walk({
       snow.act('throw', precise ? { yaw: heading, pitch: lift } : null)
     },
   })
+  // 位图尚未到达时仍可用第一人称行走。切镇要先中断旧请求，迟到的响应不能覆盖当前镇。
+  async function prepareCamera() {
+    if (!third || solids || gridRequest) return
+    const request = new AbortController()
+    gridRequest = request
+    perspective.setAttribute('aria-busy', 'true')
+    try {
+      const space = await loadSolids(CAMERA_GRIDS[town], w, request.signal)
+      if (request.signal.aborted) return
+      solids = space
+      if (reduce) settle = true
+    } catch {
+      if (request.signal.aborted) return
+      third = false
+      paintView()
+      notify('暂时无法切换第三人称，请重试。')
+    } finally {
+      if (request === gridRequest) {
+        gridRequest = null
+        perspective.removeAttribute('aria-busy')
+      }
+    }
+  }
   function regenerate() {
+    gridRequest?.abort()
+    gridRequest = null
+    perspective.removeAttribute('aria-busy')
+    chase = chaseCamera()
+    turn = 0
+    round.length = 0
     if (w) {
       snow.end()
       w.dispose()
@@ -346,8 +387,8 @@ export function walk({
     marker.rotation.x = -Math.PI / 2
     marker.visible = false
     w.scene.add(marker)
-    // 上次选了第三人称时，把取样并入切镇的加载过程，进街时不会停顿。
-    if (third) solids = solidsFor(w.solids(), w.heightAt)
+    for (const post of posts) post.top = w.heightAt(post.x, post.z) + 2.4
+    prepareCamera()
     view()
   }
   function relight(changes) {
@@ -373,7 +414,7 @@ export function walk({
   // 雪人随时会堆起或散开，不写入占用格，按直立的圆柱单独避让。
   function roomy(x, y, z) {
     if (!solids.free(x, y, z)) return false
-    for (const o of round) if (Math.hypot(x - o.x, z - o.z) < o.r && y < o.top) return false
+    for (const o of round) if (y < o.top && (x - o.x) ** 2 + (z - o.z) ** 2 < o.r ** 2) return false
     return true
   }
   /**
@@ -382,11 +423,11 @@ export function walk({
    * @returns {Object} chaseCamera 给出的可复用姿态。
    */
   function follow(dt) {
-    if (third) {
-      solids ??= solidsFor(w.solids(), w.heightAt)
-      round = [...posts, ...snow.shapes()]
-        .filter((o) => Math.hypot(o.x - px, o.z - py) < 6)
-        .map((o) => ({ ...o, top: w.heightAt(o.x, o.z) + o.h }))
+    // 收镜途中转身或走动时仍须检查本帧周围的雪人。
+    if (solids && (third || shown > 0)) {
+      round.length = 0
+      for (const list of [posts, snow.shapes()])
+        for (const o of list) if ((o.x - px) ** 2 + (o.z - py) ** 2 < 36) round.push(o)
     }
     const shot = chase.frame({
       x: px,
@@ -394,7 +435,7 @@ export function walk({
       z: py,
       yaw: heading,
       lift,
-      third,
+      third: third && !!solids,
       aiming: throwing.aiming(),
       free: roomy,
       dt: settle ? Infinity : dt,
@@ -411,6 +452,7 @@ export function walk({
     if (race || sky) return
     if (fly !== null) enter(true)
     third = !third
+    prepareCamera()
     if (reduce) settle = true
     try {
       localStorage.setItem(VIEW_KEY, third ? 'third' : 'first')
@@ -440,6 +482,7 @@ export function walk({
   function resize() {
     const { clientWidth: x, clientHeight: y } = canvas
     if (!x || !y) return
+    screenHeight = y
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, res, Math.sqrt(2300000 / (x * y))))
     renderer.setSize(x, y, false)
     cam.aspect = x / y
@@ -1121,7 +1164,8 @@ export function walk({
       nearest = next
       onNearby(nearest)
     }
-    if (throwing.aiming()) cam.updateMatrixWorld()
+    // 预览标签和越肩准星都必须使用本帧镜头，快速转身时不能迟一帧。
+    cam.updateMatrixWorld()
     snow.tick(
       time,
       cam,

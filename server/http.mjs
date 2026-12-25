@@ -19,6 +19,7 @@ const mime = {
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
   '.json': 'application/json',
+  '.grid': 'application/octet-stream',
   '.glb': 'model/gltf-binary',
   '.wasm': 'application/wasm',
 }

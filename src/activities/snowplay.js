@@ -63,7 +63,8 @@ export function snowPlay({
     status = $('snowStatus'),
     frost = $('frost'),
     bar = $('snowPlay')
-  let id,
+  let shapes = null,
+    id,
     balls = 3,
     busy = false,
     ready = 0,
@@ -90,6 +91,7 @@ export function snowPlay({
   function reset(who) {
     id = who
     men.clear()
+    shapes = null
     flights.clear()
     powder.length = 0
     slow.clear()
@@ -120,6 +122,7 @@ export function snowPlay({
     if (powder.length > 275) powder.splice(0, powder.length - 275)
   }
   function receive(e) {
+    if (e.kind !== 'throw' && (e.kind !== 'hit' || e.man)) shapes = null
     if (e.kind === 'sync') {
       men.clear()
       for (const m of e.list) men.set(m.id, m)
@@ -204,7 +207,7 @@ export function snowPlay({
     return fallback || { yaw: angle(yaw), distance: 0 }
   }
   // 按服务端的检测顺序先截断墙后的弹道，再找最先相交的目标。
-  function preview(cam, control, dot) {
+  function preview(cam, control, dot, shoulder) {
     const { pitch, keys } = control,
       { x, z, yaw } = pose(),
       dx = -Math.sin(yaw),
@@ -231,9 +234,11 @@ export function snowPlay({
       if (i === 19) point.set(px, h, pz).project(cam)
     }
     mark.hidden = !(point.z > 0 && point.z < 1 && Math.abs(point.x) < 1 && Math.abs(point.y) < 1)
+    // 越肩镜头与发射点有视差。让十字准星和实际命中点共用一组投影坐标。
+    sight.classList.toggle('shoulder', shoulder)
     if (!mark.hidden) {
-      mark.style.left = 50 + point.x * 50 + '%'
-      mark.style.top = 50 - point.y * 50 + '%'
+      sight.style.setProperty('--impact-x', 50 + point.x * 50 + '%')
+      sight.style.setProperty('--impact-y', 50 - point.y * 50 + '%')
     }
     const title = hit
       ? hit.hp
@@ -244,11 +249,11 @@ export function snowPlay({
         : end < 18
           ? '落雪处'
           : '最远射程'
-    const text = title + '  ·  ' + end.toFixed(1) + ' 米'
+    const text = shoulder && mark.hidden ? '落点在视野外' : title + '  ·  ' + end.toFixed(1) + ' 米'
     if ($('snowRange').textContent !== text) $('snowRange').textContent = text
     const tip = keys ? '鼠标或方向键瞄准　松开投出　Esc 取消' : '拖动瞄准　松开投出'
     if ($('snowHint').textContent !== tip) $('snowHint').textContent = tip
-    sight.classList.toggle('locked', !!hit)
+    sight.classList.toggle('locked', !!hit && !mark.hidden)
   }
   // 客户端倒计时可能先结束。仅在服务端提示尚未到时且任务仍有效时短暂重试。
   async function finish(job) {
@@ -439,7 +444,7 @@ export function snowPlay({
       point
         .set(
           o.x,
-          heightAt(o.x, o.z) + (o.hp ? [0, 0.78, 1.24, 1.74][o.stage || 3] * size(o) + 0.19 : 1.42),
+          heightAt(o.x, o.z) + (o.hp ? [0, 0.78, 1.24, 1.74][o.stage || 3] * size(o) + 0.19 : 2.12),
           o.z
         )
         .project(cam)
@@ -464,7 +469,7 @@ export function snowPlay({
       pose3d.updateMatrix()
       clouds.setMatrixAt(count++, pose3d.matrix)
     }
-    if (control) preview(cam, control, dot)
+    if (control) preview(cam, control, dot, !!figure)
     if (work?.end) buildFrame(now, dot)
     for (const [key, o] of flights) {
       const f = (now - o.at) / 1000
@@ -515,15 +520,17 @@ export function snowPlay({
     speed,
     tick,
     cancel,
+    // 快投已标注的旅人不再重复显示第二个名字。
+    markedPlayer: () => (!label.hidden && target && !target.o.hp ? target.o.id : null),
     hasAmmo: () => !!id && balls > 0 && !work,
-    // 雪人的圆柱外形，r 为半径，h 为高度，单位米，供跟随镜头避让。
+    // 仅在雪人增减、搭建或受击后更新圆柱，避免每帧重复分配和计算地形高度。
     shapes: () =>
-      [...men.values()].map((m) => ({
+      (shapes ??= Array.from(men.values(), (m) => ({
         x: m.x,
         z: m.z,
         r: 0.55 * size(m),
-        h: [0, 0.95, 1.4, 1.95][m.stage || 3] * size(m),
-      })),
+        top: heightAt(m.x, m.z) + [0, 0.95, 1.4, 1.95][m.stage || 3] * size(m),
+      }))),
     end() {
       cancel()
       ended = true

@@ -2,6 +2,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
+import { flightHeight } from '../src/shared/snow-flight.js'
+import { chaseCamera } from '../src/world/camera.js'
 import { snowPlay } from '../src/activities/snowplay.js'
 
 function setup(t, nowMs) {
@@ -9,7 +11,19 @@ function setup(t, nowMs) {
   const prev = globalThis.document
   globalThis.document = {
     getElementById(id) {
-      if (!nodes.has(id)) nodes.set(id, { style: {}, classList: { toggle() {} } })
+      if (!nodes.has(id))
+        nodes.set(id, {
+          style: {
+            setProperty(key, value) {
+              this[key] = value
+            },
+          },
+          classList: {
+            toggle(name, active) {
+              this[name] = active
+            },
+          },
+        })
       return nodes.get(id)
     },
   }
@@ -129,4 +143,56 @@ test('a manual shot uses exact yaw and pitch and does not snap to a nearby playe
   assert.equal(calls[0].pitch, -0.32)
   game.tick(2, cam, true)
   assert.equal(nodes.get('snowSight').hidden, true)
+  assert.equal(game.markedPlayer(), 'abcd')
+  game.tick(3, cam, true, { pitch: 0, keys: true })
+  assert.equal(game.markedPlayer(), null)
+})
+
+test('over-shoulder reticle projects a close hit instead of claiming the screen center', (t) => {
+  const { game, cam, p, nodes } = setup(t)
+  const pose = chaseCamera().frame({
+    ...p,
+    y: 0.4,
+    lift: 0,
+    third: true,
+    aiming: true,
+    dt: Infinity,
+    free: () => true,
+  })
+  cam.position.set(pose.x, pose.y, pose.z)
+  cam.aspect = 390 / 844
+  cam.updateProjectionMatrix()
+  cam.updateMatrixWorld()
+  const control = { pitch: 0, keys: true }
+  game.tick(1, cam, true, control, p)
+  const sight = nodes.get('snowSight')
+  const dist = 3 - 0.57
+  const hit = new T.Vector3(p.x, 0.4 + flightHeight(dist, 0), p.z - dist).project(cam)
+  assert.equal(sight.classList.shoulder, true)
+  assert.equal(sight.classList.locked, true)
+  assert.ok(hit.x < -0.2)
+  assert.ok(Math.abs(parseFloat(sight.style['--impact-x']) - (50 + hit.x * 50)) < 1e-5)
+  assert.ok(Math.abs(parseFloat(sight.style['--impact-y']) - (50 - hit.y * 50)) < 1e-5)
+  game.tick(2, cam, true, control)
+  assert.equal(sight.classList.shoulder, false)
+})
+
+test('snowman collision heights follow partial builds, damage, removal and reconnects', (t) => {
+  const { game } = setup(t)
+  const man = { id: '123', x: 8, z: 3, hp: 3, stage: 1, yaw: 0 }
+  game.receive({ kind: 'sync', list: [man] })
+  const first = game.shapes()
+  assert.equal(game.shapes(), first)
+  assert.equal(first[0].top, 0.4 + 0.95)
+  game.receive({ kind: 'build', man: { ...man, big: true, stage: 3 } })
+  const large = game.shapes()[0]
+  assert.ok(large.top > 3)
+  game.receive({ kind: 'hit', man: man.id, hp: 1, x: 8, z: 3 })
+  assert.ok(game.shapes()[0].top < large.top)
+  game.receive({ kind: 'melt', id: man.id })
+  assert.deepEqual(game.shapes(), [])
+  game.receive({ kind: 'sync', list: [man] })
+  assert.equal(game.shapes().length, 1)
+  game.reset('789')
+  assert.deepEqual(game.shapes(), [])
 })

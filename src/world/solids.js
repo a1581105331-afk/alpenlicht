@@ -17,23 +17,22 @@ const RAILWAY = 60.1
 const reachable = (x, z) => z > TOP && z < 66 && Math.abs(x) < (z < -47 ? 18 : -LEFT)
 
 /**
- * 对静态模型做一次取样。只有首次切到第三人称时才需要，避免拖慢进镇。
+ * 构建时对静态模型取样。浏览器拿不到预计算数据时也可用相同算法离线重建。
  *
  * @param {import('three').Object3D[]} roots 住宅、钟楼、街道与树木的网格或组，会按各自的世界矩阵取样。
  * @param {function(number,number):number} heightAt 根据 x、z 查询地面高度，单位为米。
- * @returns {{free: function(number,number,number):boolean}} free 按世界坐标 x、y、z 查询该点能否放镜头。
- * 离地 0.3 米以内视为被挡，高于 6.4 米或超出取样范围视为空旷。
+ * @returns {Uint32Array} 每个水平格的 32 层障碍位图。
  */
-export function solidsFor(roots, heightAt) {
+export function sampleSolids(roots, heightAt) {
   const layers = new Uint32Array(W * H),
-    ground = new Float32Array(W * H)
+    ground = new Float32Array(W * H).fill(NaN)
   const mark = (x, y, z) => {
     const a = Math.floor((x - LEFT) / CELL),
       b = Math.floor((z - TOP) / CELL)
     if (a < 0 || b < 0 || a >= W || b >= H) return
     const i = a + b * W
     // 只为碰到模型的格子计算地面高度，空地在查询时直接放行。
-    if (!layers[i]) ground[i] = heightAt(LEFT + (a + 0.5) * CELL, TOP + (b + 0.5) * CELL)
+    if (Number.isNaN(ground[i])) ground[i] = heightAt(LEFT + (a + 0.5) * CELL, TOP + (b + 0.5) * CELL)
     const k = Math.floor((y - ground[i]) / RISE)
     if (k >= 0 && k < LAYERS) layers[i] |= 1 << k
   }
@@ -44,6 +43,18 @@ export function solidsFor(roots, heightAt) {
       if (o.isMesh && o.material.depthWrite !== false) sample(o, mark, heightAt)
     })
   }
+  return layers
+}
+
+/**
+ * 将占用格映射回世界坐标。只在有障碍的格子查询中心高度，保持与取样时的单精度一致。
+ * @param {Uint32Array} layers 当前小镇的分层占用位图。
+ * @param {Function} heightAt 地面高度查询。
+ * @returns {{free: Function}} 查询镜头坐标是否可用。
+ * @throws {RangeError} 文件长度与当前网格定义不一致。
+ */
+export function solidsFor(layers, heightAt) {
+  if (layers.length !== W * H) throw new RangeError('镜头避障数据尺寸不匹配')
   return {
     free(x, y, z) {
       if (z > RAILWAY || y < heightAt(x, z) + 0.3) return false
@@ -52,9 +63,38 @@ export function solidsFor(roots, heightAt) {
       if (a < 0 || b < 0 || a >= W || b >= H) return true
       const i = a + b * W
       if (!layers[i]) return true
-      const k = Math.floor((y - ground[i]) / RISE)
+      const base = Math.fround(heightAt(LEFT + (a + 0.5) * CELL, TOP + (b + 0.5) * CELL))
+      const k = Math.floor((y - base) / RISE)
       return k < 0 || k >= LAYERS || !((layers[i] >>> k) & 1)
     },
+  }
+}
+
+/**
+ * 按需读取一个镇的压缩位图。弱网超时、旧浏览器或资源损坏时使用场景网格重建。
+ * @param {string} url 含内容指纹的静态资源路径。
+ * @param {Object} world 需要避障的小镇。
+ * @param {AbortSignal} signal 切镇时由场景取消，过期请求不能再访问旧模型。
+ * @returns {Promise<Object|null>} 当前镇的避障查询，已切镇时返回 null。
+ */
+export async function loadSolids(url, world, signal) {
+  if (signal.aborted) return null
+  const request = new AbortController()
+  const cancel = () => request.abort()
+  signal.addEventListener('abort', cancel, { once: true })
+  const timer = setTimeout(cancel, 4000)
+  try {
+    const inflate = new DecompressionStream('gzip')
+    const response = await fetch(url, { signal: request.signal })
+    if (!response.ok) throw new Error('镜头避障数据读取失败')
+    const bytes = await new Response(response.body.pipeThrough(inflate)).arrayBuffer()
+    return signal.aborted ? null : solidsFor(new Uint32Array(bytes), world.heightAt)
+  } catch {
+    if (signal.aborted) return null
+    return solidsFor(sampleSolids(world.solids(), world.heightAt), world.heightAt)
+  } finally {
+    clearTimeout(timer)
+    signal.removeEventListener('abort', cancel)
   }
 }
 

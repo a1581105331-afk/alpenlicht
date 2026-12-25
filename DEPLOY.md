@@ -13,7 +13,7 @@
 | 应用入口与房间管理 | `server.mjs`、`manage.mjs` |
 | 服务端模块 | `server/` 下的全部 `.mjs` 模块 |
 | 客户端和服务端共用的规则 | `src/shared/ski.js`、`src/shared/snow-flight.js` |
-| 前端及街道碰撞数据 | 完整的 `dist/`，保留 `.gz` 文件和 `street-bounds.dat` |
+| 前端及街道碰撞数据 | 完整的 `dist/`，保留 `.gz` 文件、`assets/camera-*.grid` 和 `street-bounds.dat` |
 | 部署配置 | `deploy/`，使用容器时另带 `Dockerfile`、`.dockerignore` 和 `compose.yaml` |
 
 无需上传开发机的 `data/`、`node_modules/`、日志和备份。新旧版本的街道和物理规则可能有差异，请将上表的文件作为一组发布。

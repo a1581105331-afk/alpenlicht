@@ -3,6 +3,7 @@
 *.mp3 binary
 *.jpg binary
 *.gz binary
+*.grid binary
 dist/** linguist-generated=true
 # Generated shader strings come from Three.js and must retain their original bytes.
 dist/assets/*.js -whitespace

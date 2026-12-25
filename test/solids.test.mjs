@@ -1,11 +1,12 @@
 /** @file 用三个镇的真实模型检验跟随镜头不会穿进房屋、树冠和车站顶棚。用空画布隔离像素绘制。 */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Raycaster, Vector3 } from 'three'
+import { gzipSync } from 'node:zlib'
+import { Raycaster, Vector3, Mesh, BoxGeometry, MeshBasicMaterial } from 'three'
 import { makeWorld } from '../src/world/world.js'
 import { districts } from '../src/world/districts.js'
 import { doorAt, navigatorFor } from '../src/world/paths.js'
-import { solidsFor } from '../src/world/solids.js'
+import { solidsFor, sampleSolids, loadSolids } from '../src/world/solids.js'
 import { chaseCamera } from '../src/world/camera.js'
 
 const noop = () => {}
@@ -32,7 +33,7 @@ for (let t = 0; t < 3; t++)
     const w = makeWorld(t, () => false),
       nav = navigatorFor(w.colliders),
       roots = w.solids(),
-      solids = solidsFor(roots, w.heightAt),
+      solids = solidsFor(sampleSolids(roots, w.heightAt), w.heightAt),
       rand = random(20 + t)
     const meshes = []
     for (const root of roots)
@@ -77,6 +78,10 @@ for (let t = 0; t < 3; t++)
     // 站台外侧要让出列车的位置。
     assert.ok(look(0, 58, 0).z < 60.2, 'on the railway')
 
+    if (t === 2) {
+      const edge = look(17.22, 56.49, 4.77, -0.566)
+      assert.ok(solids.free(edge.x, edge.y, edge.z), 'center of the camera intersects a platform edge')
+    }
     let distance = 0,
       count = 0
     while (count < 60) {
@@ -92,3 +97,37 @@ for (let t = 0; t < 3; t++)
     }
     assert.ok(distance / count > 2.8, 'the camera should usually stay well behind the figure')
   })
+
+test('compressed grid and local fallback agree, aborted town loads never sample stale geometry', async (t) => {
+  const heightAt = () => 0
+  const wall = new Mesh(new BoxGeometry(3, 4, 0.4), new MeshBasicMaterial())
+  wall.position.set(0, 2, 2)
+  const layers = sampleSolids([wall], heightAt)
+  const packed = gzipSync(layers)
+  let rebuilt = 0
+  const world = {
+    heightAt,
+    solids() {
+      rebuilt++
+      return [wall]
+    },
+  }
+  const request = new AbortController()
+  t.mock.method(globalThis, 'fetch', async (path) => {
+    if (path === 'broken') return new Response(gzipSync('short'))
+    if (path === 'missing') return new Response(null, { status: 404 })
+    if (path === 'switch') request.abort()
+    return new Response(packed)
+  })
+  for (const path of ['cached', 'broken', 'missing']) {
+    const grid = await loadSolids(path, world, request.signal)
+    assert.equal(grid.free(0, 1.6, 1.8), false)
+    assert.equal(grid.free(0, 1.6, 1), true)
+    if (path === 'cached') assert.equal(rebuilt, 0)
+  }
+  assert.equal(await loadSolids('switch', world, request.signal), null)
+  assert.equal(await loadSolids('missing', world, request.signal), null)
+  assert.equal(rebuilt, 2)
+  wall.geometry.dispose()
+  wall.material.dispose()
+})

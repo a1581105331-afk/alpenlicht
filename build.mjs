@@ -18,12 +18,18 @@ await mkdir('dist/assets', { recursive: true })
  */
 async function asset(file, ext = '.webp') {
   const bytes = await readFile('src/assets/' + file + ext)
-  const name =
-    'assets/' +
-    file.split('/').pop() +
-    '-' +
-    createHash('sha256').update(bytes).digest('hex').slice(0, 12) +
-    ext
+  return writeAsset(file.split('/').pop(), ext, bytes)
+}
+
+/**
+ * 写入预处理过的静态资源，避免客户端缓存混用不同版本。
+ * @param {string} base 资源名称。
+ * @param {string} ext 含点的扩展名。
+ * @param {Buffer} bytes 文件内容。
+ * @returns {Promise<string>} 带内容指纹的站内路径。
+ */
+async function writeAsset(base, ext, bytes) {
+  const name = 'assets/' + base + '-' + createHash('sha256').update(bytes).digest('hex').slice(0, 12) + ext
   await writeFile('dist/' + name, bytes)
   return '/' + name
 }
@@ -34,6 +40,37 @@ const tracks = {}
 for (const name of ['summit', 'valley', 'pines', 'cabin', 'ski', 'river', 'curl']) {
   tracks[name] = await asset('music/' + name, '.mp3')
 }
+/*
+ * 在构建机上执行一次街景生成。碰撞范围只依赖几何数据，画布在这里无需绘制纹理。
+ * 服务端读取同一批障碍物的矩形和朝向，即可判定雪球是否撞墙，无需加载 Three.js。
+ */
+const noop = () => {}
+const ctx = new Proxy(
+  {
+    createLinearGradient: () => ({ addColorStop: noop }),
+    createRadialGradient: () => ({ addColorStop: noop }),
+    getImageData: () => ({ data: [] }),
+  },
+  { get: (o, k) => o[k] ?? noop }
+)
+globalThis.document = { createElement: () => ({ getContext: () => ctx }) }
+const { makeWorld } = await import('./src/world/world.js')
+const { sampleSolids } = await import('./src/world/solids.js')
+const streets = [],
+  grids = []
+for (let t = 0; t < 3; t++) {
+  const world = makeWorld(t, () => false)
+  // 数组顺序与 snow-flight.js 的 clearLength 一致，依次为中心、半边长、朝向余弦和正弦。
+  const bounds = world.colliders.map(({ x, z, rx, rz, cs, sn }) =>
+    [x, z, rx, rz, cs, sn].map((v) => +v.toFixed(5))
+  )
+  streets.push(bounds)
+  // 浏览器按镇加载一份压缩位图，避免用户首次切到第三人称时遍历整个场景。
+  const grid = gzipSync(sampleSolids(world.solids(), world.heightAt), { level: 9 })
+  grids.push(await writeAsset('camera', '.grid', grid))
+  world.dispose()
+}
+await writeFile('dist/street-bounds.dat', JSON.stringify(streets))
 const res = await build({
   entryPoints: ['src/main.js'],
   outdir: 'dist/assets',
@@ -50,6 +87,7 @@ const res = await build({
   define: {
     POSTERS: JSON.stringify(posters),
     PANORAMAS: JSON.stringify(panoramas),
+    CAMERA_GRIDS: JSON.stringify(grids),
     MUSIC_TRACKS: JSON.stringify(tracks),
   },
 })
@@ -74,28 +112,3 @@ for (const file of [...keys, 'dist/index.html']) {
   await writeFile(file + '.gz', gz)
   console.log(file, b.length, 'bytes, gzipped', gz.length)
 }
-/*
- * 在构建机上执行一次街景生成。碰撞范围只依赖几何数据，画布在这里无需绘制纹理。
- * 服务端读取同一批障碍物的矩形和朝向，即可判定雪球是否撞墙，无需加载 Three.js。
- */
-const noop = () => {}
-const ctx = new Proxy(
-  {
-    createLinearGradient: () => ({ addColorStop: noop }),
-    createRadialGradient: () => ({ addColorStop: noop }),
-    getImageData: () => ({ data: [] }),
-  },
-  { get: (o, k) => o[k] ?? noop }
-)
-globalThis.document = { createElement: () => ({ getContext: () => ctx }) }
-const { makeWorld } = await import('./src/world/world.js')
-const streets = [0, 1, 2].map((t) => {
-  const world = makeWorld(t, () => false)
-  // 数组顺序与 snow-flight.js 的 clearLength 一致，依次为中心、半边长、朝向余弦和正弦。
-  const bounds = world.colliders.map(({ x, z, rx, rz, cs, sn }) =>
-    [x, z, rx, rz, cs, sn].map((v) => +v.toFixed(5))
-  )
-  world.dispose()
-  return bounds
-})
-await writeFile('dist/street-bounds.dat', JSON.stringify(streets))

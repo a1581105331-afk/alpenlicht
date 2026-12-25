@@ -16,7 +16,7 @@ export function dragPitch(startPitch, deltaY, overview) {
 const mix = (a, b, k) => a + (b - a) * k
 const EYE = 1.68,
   FOCUS = 2.2
-// 镜头近裁面离镜头约 0.12 米，四周留出同样的空隙才不会切进墙面。
+// 为近裁面的边角留出余量，避免镜头擦过墙面时切进模型。
 const GAP = 0.15
 
 /**
@@ -62,30 +62,41 @@ export function chaseCamera() {
    */
   function frame(input) {
     const { yaw, third, aiming, free, dt } = input
-    if (!third && !reach) {
-      aim = 0
+    // 传送和主动切换视角时，旧位置的避让延迟不应跟到新视角。
+    if (!third || dt === Infinity) hold = 0
+    if (!third && (!reach || dt === Infinity)) {
+      aim = reach = 0
       return place(0, input)
     }
     aim += (Number(aiming) - aim) * (1 - Math.exp(-9 * dt))
     const goal = third ? mix(4.2, 2.7, aim) : 0
-    // 沿路径逐段检查镜头四周，遇到第一处遮挡就停在它前面。
+    // 收镜时还没到达目标距离。先算出这一帧的实际位置，转身时才不会漏掉身后的墙。
+    const speed = goal > reach ? 3.4 : 11
+    let next = mix(reach, goal, 1 - Math.exp(-speed * dt))
+    if (Math.abs(next - goal) < 0.01) next = goal
+    // 沿路径检查中心和四周，最后一段即使短于步长也要检查终点。
+    const u = Math.cos(yaw) * GAP,
+      v = -Math.sin(yaw) * GAP
     const clear = (s) => {
-      const { x, y, z } = place(s, input),
-        u = Math.cos(yaw) * GAP,
-        v = -Math.sin(yaw) * GAP
-      return free(x, y - GAP, z) && free(x, y + GAP, z) && free(x + u, y, z + v) && free(x - u, y, z - v)
+      const { x, y, z } = place(s, input)
+      return (
+        free(x, y, z) &&
+        free(x, y - GAP, z) &&
+        free(x, y + GAP, z) &&
+        free(x + u, y, z + v) &&
+        free(x - u, y, z - v)
+      )
     }
     let limit = 0
-    while (limit < goal && clear(Math.min(goal, limit + 0.1))) limit = Math.min(goal, limit + 0.1)
-    // 靠近遮挡时立即收回。前方空出来后稍等片刻再退，走过一排路灯时镜头不会反复伸缩。
-    if (limit < Math.min(reach, goal)) {
-      reach = limit
-      hold = 0.35
-    } else if (hold > 0 && limit > reach && dt < Infinity) hold -= dt
-    else {
-      reach = mix(reach, limit, 1 - Math.exp(-(limit > reach ? 3.4 : 11) * dt))
-      if (Math.abs(limit - reach) < 0.01) reach = limit
+    while (limit < next) {
+      const probe = Math.min(next, limit + 0.1)
+      if (!clear(probe)) break
+      limit = probe
     }
+    // 靠近遮挡时立即收回。前方空出来后稍等片刻再退，走过一排路灯时镜头不会反复伸缩。
+    if (third && dt < Infinity && limit < next && limit < reach) hold = 0.35
+    if (hold > 0 && limit > reach) hold -= dt
+    else reach = limit
     return place(reach, input)
   }
   return { frame }
