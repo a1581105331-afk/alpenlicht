@@ -946,16 +946,26 @@ export function walk({
       onNear(near)
     }
   }
+  // 独立场景复用同一画布、WebGL 上下文和帧循环，暂停街道模拟，返回时保留位置。
+  let challenge = null
+  function showChallenge(frame) {
+    stop()
+    halt()
+    activity.stop?.()
+    lastT = 0
+    challenge = frame
+    renderer.renderLists.dispose()
+  }
   let elapsed = 0,
     frames = 0
   function render(ms) {
     requestAnimationFrame(render)
-    if (document.hidden || !active()) {
+    if (document.hidden || (!challenge && !active())) {
       lastT = 0
       return
     }
     const diff = ms - lastT
-    if (diff < (sky ? 32 : 15)) return
+    if (diff < (sky && !challenge ? 32 : 15)) return
     if (lastT && diff < 300) {
       frames++
       elapsed += diff
@@ -969,8 +979,12 @@ export function walk({
       elapsed = 0
       frames = 0
     }
-    const dt = lastT ? Math.min(race ? 0.12 : 0.055, diff / 1000) : 1 / 60
+    const dt = lastT ? Math.min(challenge ? 0.2 : race ? 0.12 : 0.055, diff / 1000) : 1 / 60
     lastT = ms
+    if (challenge) {
+      challenge(renderer, dt, cam.aspect)
+      return
+    }
     time += dt
     if (pendingLight && time >= pendingLight.at) {
       const i = Math.floor(pendingLight.id / 4)
@@ -1027,6 +1041,7 @@ export function walk({
     talk,
     startRace,
     endRace,
+    showChallenge,
     portraits(list) {
       for (const [index, canvas, yaw] of list) portrait(renderer, w, index, canvas, yaw)
       renderer.render(w.scene, cam)

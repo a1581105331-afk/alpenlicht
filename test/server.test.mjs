@@ -26,6 +26,7 @@ async function village(t, options = {}) {
   writeFileSync(join(distDir, 'index.html'), 'Alpenlicht')
   writeFileSync(join(distDir, 'assets', 'main.js'), 'hello')
   writeFileSync(join(distDir, 'assets', 'main.js.gz'), gzipSync('hello'))
+  writeFileSync(join(distDir, 'assets', 'cabin-example.mp3'), 'mock')
   let clock = Date.now(),
     server,
     url
@@ -623,6 +624,10 @@ test('serves build only, negotiates precompressed JS and honors validators', asy
   const plain = await fetch(uri, { headers: { 'accept-encoding': 'gzip;q=0' } })
   assert.equal(plain.headers.get('content-encoding'), null)
   assert.equal(await plain.text(), 'hello')
+  const music = await fetch(url + '/assets/cabin-example.mp3')
+  assert.equal(music.headers.get('content-type'), 'audio/mpeg')
+  assert.match(music.headers.get('cache-control'), /immutable/)
+  assert.equal(await music.text(), 'mock')
   for (const name of ['server.mjs', 'data/village.sqlite', 'assets/main.js.gz', '%2e%2e%2fserver.mjs']) {
     assert.equal((await fetch(url + '/' + name)).status, 404)
   }

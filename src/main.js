@@ -7,10 +7,12 @@ import { activities } from './activities/activities.js'
 import { live } from './live.js'
 import './style.css'
 import './choice.css'
+import './activities/winter.css'
 import { lodgeNotes } from './atlas/atlas-points.js'
 import './room/room.css'
 import { districts } from './world/districts.js'
 import { walk } from './world/walk.js'
+import { mountMusic } from './music.js'
 const $ = (s) => document.getElementById(s)
 const terrain = $('world'),
   room = $('room'),
@@ -18,8 +20,8 @@ const terrain = $('world'),
 /** 顺序与 districts、雪山全景和服务端的镇编号一致。每项依次为中文名、外文名、明信片文案。 */
 const profiles = [
   ['雪峰镇', 'Schneespitz', '钟楼的灯火照亮木屋市集。'],
-  ['霞谷镇', 'Abendtal', '石桥下的溪水映着晚霞。'],
-  ['松岭镇', 'Tannenhöhe', '滑雪旅舍旁，月光洒满冰场。'],
+  ['霞谷镇', 'Abendtal', '七桥护灯 · 驾船穿越冰川急流'],
+  ['松岭镇', 'Tannenhöhe', '月光冰壶 · 单人挑战或同屏对战'],
 ]
 const houses = ['松针小屋', '鹿角旅店', '石泉木屋', '雪绒花舍', '林间旅舍', '雪橇小屋']
 /**
@@ -29,6 +31,7 @@ const houses = ['松针小屋', '鹿角旅店', '石泉木屋', '雪绒花舍', 
  */
 const address = (i) => houses[Math.floor(i / 4)] + ' · ' + (i % 4 < 2 ? '2' : '1') + '0' + ((i % 2) + 1)
 let atlasRefresh,
+  syncMusic,
   connected = false
 let flat = false,
   town = 0,
@@ -38,7 +41,7 @@ let flat = false,
   timer,
   busy = false,
   ready = false
-const active = () => !busy && !panel.open && room.hidden
+const active = () => !busy && !panel.open && room.hidden && $('winter').hidden
 function notify(text) {
   clearTimeout(timer)
   $('notify').hidden = false
@@ -372,6 +375,7 @@ function selectTown(i) {
   panel.close()
   if (i === town) return
   town = i
+  syncMusic?.()
   info()
   engine?.regenerate()
   link.connect()
@@ -572,10 +576,21 @@ async function dispatch(value) {
       panel.close()
       engine?.view()
       break
-    case 'explore':
+    case 'explore': {
+      if (!town) {
+        panel.close()
+        engine?.explore()
+        break
+      }
+      const [{ openWinter }, game] = await Promise.all([
+        import('./activities/winter.js'),
+        town === 1 ? import('./activities/river.js') : import('./activities/curl.js'),
+      ])
       panel.close()
-      engine?.explore()
+      $('notify').hidden = true
+      openWinter(engine, game, fun.nextParcel)
       break
+    }
     case 'begin':
       engine?.enter()
       break
@@ -651,7 +666,7 @@ async function dispatch(value) {
     case 'help':
       popup(
         '在雪里散步',
-        '<p>点「步入小镇」沿雪路下到钟楼广场。按住拖动可以环顾，点路面可以自动绕行，点木屋可以走到门口。</p><p>电脑用 WASD 走动，左右方向键转身。手机用左下角的摇杆移动。在镇上任意位置按 G 或点「点呲呲花」，手里的火花会持续 12 秒。同镇有 3 个人同时点着呲呲花，天空就会绽放烟花。参与的人越多，烟花越壮观。点会挥手的雪人，或在它面前按 E，就能问路。</p><p>雪峰镇有热可可，霞谷镇可以放河灯，松岭镇可以滑冰。步入小镇后点右下方的活动按钮，系统会带你走过去。</p><p>按 M 或点「地图」，选择地标、小屋、雪人、同镇旅人或一处雪路，预览路线后出发。「特技滑雪」可参赛和查看本镇积分榜。</p><p>在街上按 F 团雪球，按 B 在身边滚底座，再按两次堆身体、装头和帽子。每一步都要 2 秒。走到别人没完成的雪人前按 B 或点它，一起堆出大雪人。</p><p>轻按空格快投，长按空格用鼠标或方向键瞄准，松开投出，按 Esc 取消。手机按住「投雪球」拖动瞄准，松开投出。也可以直接点自己或别人堆的雪人。击中玩家会减速 2.6 秒，堆出的雪人被击中 3 次会散开。向导会留下继续指路。</p><p>「同镇」能找到其他旅人。在小屋的烘焙台做一份点心，走到对方 5 米内就能送礼。离开街道或进入小屋后，其他旅人就看不到你了。</p><p>可以点「挑小屋」对比六栋住宅的外观和室内样板，也可以点「入住」由系统随机分房。30 分钟内保存点灯。房间和留言对来访者可见。下次用同一浏览器会自动回家。换设备或清除浏览器数据前，请先点左上方的「钥匙」备份。</p>' +
+        '<p>点「步入小镇」沿雪路下到钟楼广场。按住拖动可以环顾，点路面可以自动绕行，点木屋可以走到门口。</p><p>电脑用 WASD 走动，左右方向键转身。手机用左下角的摇杆移动。在镇上任意位置按 G 或点「点呲呲花」，手里的火花会持续 12 秒。同镇有 3 个人同时点着呲呲花，天空就会绽放烟花。参与的人越多，烟花越壮观。点会挥手的雪人，或在它面前按 E，就能问路。</p><p>雪峰镇有热可可。霞谷镇点「七桥护灯」可以驾舟送灯，松岭镇点「月光冰壶」可以挑战电脑或两个人轮流投壶。想轻松散步，也可以在活动介绍里选放河灯或自由滑冰。</p><p>按 M 或点「地图」，选择地标、小屋、雪人、同镇旅人或一处雪路，预览路线后出发。「特技滑雪」可参赛和查看本镇积分榜。</p><p>在街上按 F 团雪球，按 B 在身边滚底座，再按两次堆身体、装头和帽子。每一步都要 2 秒。走到别人没完成的雪人前按 B 或点它，一起堆出大雪人。</p><p>轻按空格快投，长按空格用鼠标或方向键瞄准，松开投出，按 Esc 取消。手机按住「投雪球」拖动瞄准，松开投出。也可以直接点自己或别人堆的雪人。击中玩家会减速 2.6 秒，堆出的雪人被击中 3 次会散开。向导会留下继续指路。</p><p>「同镇」能找到其他旅人。在小屋的烘焙台做一份点心，走到对方 5 米内就能送礼。离开街道或进入小屋后，其他旅人就看不到你了。</p><p>可以点「挑小屋」对比六栋住宅的外观和室内样板，也可以点「入住」由系统随机分房。30 分钟内保存点灯。房间和留言对来访者可见。下次用同一浏览器会自动回家。换设备或清除浏览器数据前，请先点左上方的「钥匙」备份。</p>' +
           primary('知道了', 'close')
       )
       break
@@ -754,7 +769,7 @@ const link = live({
   api,
   engine: () => engine,
   town: () => town,
-  isOutside: () => room.hidden,
+  isOutside: () => room.hidden && $('winter').hidden,
   online(yes, n) {
     connected = yes
     fun.online(yes, n)
@@ -837,6 +852,7 @@ async function startup() {
   }
   if (engine) $('village').style.background = ''
   $('loading').hidden = true
+  syncMusic = mountMusic(() => town)
   link.connect()
   if (state.me) locate()
 }

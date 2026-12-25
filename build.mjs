@@ -3,27 +3,37 @@ import { build } from 'esbuild'
 import { gzipSync } from 'node:zlib'
 import { readFile, writeFile, mkdir, rm, copyFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
+// 分享爬虫直接读取静态 HTML。只接受部署方显式指定的站点地址，避免把主机信息写入源码。
+const shareOrigin = process.env.SHARE_ORIGIN?.trim() || ''
+if (shareOrigin && (!shareOrigin.startsWith('https://') || new URL(shareOrigin).origin !== shareOrigin))
+  throw new Error('SHARE_ORIGIN 需为完整 HTTPS 站点地址，末尾不加斜杠')
 await rm('dist', { force: true, recursive: true })
 await mkdir('dist/assets', { recursive: true })
 /**
- * 为 WebP 添加内容指纹。多个客户端可以长期缓存未变化的同名文件。
- * @param {string} file 相对 src/assets 的文件名，不含 .webp 后缀。
+ * 为图片和配乐添加内容指纹。多个客户端可以长期缓存未变化的同名文件。
+ * @param {string} file 相对 src/assets 的文件名，不含后缀。
+ * @param {string} [ext] 资源后缀，默认为 .webp。
  * @returns {Promise<string>} 可写入浏览器入口的站内绝对路径。
  * @throws {Error} 素材缺失或写入构建目录失败。
  */
-async function asset(file) {
-  const bytes = await readFile('src/assets/' + file + '.webp')
+async function asset(file, ext = '.webp') {
+  const bytes = await readFile('src/assets/' + file + ext)
   const name =
     'assets/' +
     file.split('/').pop() +
     '-' +
     createHash('sha256').update(bytes).digest('hex').slice(0, 12) +
-    '.webp'
+    ext
   await writeFile('dist/' + name, bytes)
   return '/' + name
 }
 const panoramas = await Promise.all(['spitz', 'tal', 'wald'].map((n) => asset('mountains/' + n)))
-const posters = await Promise.all(['lookout', 'bridge', 'rink'].map(asset))
+const posters = await Promise.all(['lookout', 'bridge', 'rink'].map((n) => asset(n)))
+const cover = await asset('share', '.jpg')
+const tracks = {}
+for (const name of ['summit', 'valley', 'pines', 'cabin', 'ski', 'river', 'curl']) {
+  tracks[name] = await asset('music/' + name, '.mp3')
+}
 const res = await build({
   entryPoints: ['src/main.js'],
   outdir: 'dist/assets',
@@ -37,15 +47,22 @@ const res = await build({
   entryNames: '[name]-[hash]',
   chunkNames: '[name]-[hash]',
   metafile: true,
-  define: { POSTERS: JSON.stringify(posters), PANORAMAS: JSON.stringify(panoramas) },
+  define: {
+    POSTERS: JSON.stringify(posters),
+    PANORAMAS: JSON.stringify(panoramas),
+    MUSIC_TRACKS: JSON.stringify(tracks),
+  },
 })
 const keys = Object.keys(res.metafile.outputs)
 const js = keys.find((k) => k.includes('/main-') && k.endsWith('.js')),
   css = keys.find((k) => k.endsWith('.css'))
 const html = (await readFile('src/index.html', 'utf8'))
+  .replaceAll('SHARE_ORIGIN/', () => shareOrigin + '/')
+  .replaceAll('SHARE_FILE', cover.slice(1))
   .replace('SCRIPT_FILE', js.slice(4))
   .replace('STYLE_FILE', css.slice(4))
 await writeFile('dist/index.html', html)
+await writeFile('dist/robots.txt', 'User-agent: *\nDisallow: /api/\n')
 // 部署包只需携带 dist 目录中的静态文件，因此项目和第三方许可一并复制到这里。
 await copyFile('LICENSE', 'dist/LICENSE.txt')
 await copyFile('node_modules/three/LICENSE', 'dist/THREE-LICENSE.txt')

@@ -58,6 +58,8 @@ docker compose logs --tail 50 app
 
 ## 3. 通过独立子域名提供 HTTPS
 
+在开发机上执行 `SHARE_ORIGIN=https://village.example.com npm run build`，将域名换成自己的 HTTPS 地址，末尾不加斜杠。这样 X 和其他链接预览服务能直接从首页读取公开封面的绝对地址。默认构建保留相对路径。公开仓库提交前，请用不带站点地址的 `npm run build` 重新构建。
+
 以下示例使用 `village.example.com`。请将所有示例域名替换为自己的完整主机名，确认 DNS 指向服务器，再为同机反向代理放行入站 TCP 80 和 443。保留 SSH 等管理连接，8787 只供本机访问。
 
 在应用仅接受可信代理转发时，设置以下变量。systemd 读取 `/etc/alpenlicht.env`，Compose 读取项目根目录下的 `.env`。地址末尾不要加斜杠。

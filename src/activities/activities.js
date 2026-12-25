@@ -124,7 +124,15 @@ export function activities({
   }
   // 玩家正在编辑或滑雪时延后展示礼物，避免弹窗盖住操作区。
   function nextParcel() {
-    if (waiting || !incoming.length || panel.open || !$('room').hidden || !$('race').hidden) return
+    if (
+      waiting ||
+      !incoming.length ||
+      panel.open ||
+      !$('room').hidden ||
+      !$('race').hidden ||
+      !$('winter').hidden
+    )
+      return
     const { from, gift, treat } = incoming.shift()
     $('parcel').innerHTML =
       giftIcon(treat || { gift }) +

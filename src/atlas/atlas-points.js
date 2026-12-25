@@ -42,7 +42,7 @@ export function destinations(t, homes, me, lit) {
     {
       id: 'explore',
       name: ['可可市集', '河灯石桥', '月光冰场'][t],
-      note: ['尝一杯冒着热气的巧克力', '在石桥上放一盏河灯', '和企鹅一起沿冰面滑行'][t],
+      note: ['尝一杯冒着热气的巧克力', '驾舟救灯，或在桥上放河灯', '挑战冰壶，或和企鹅一起滑冰'][t],
       at: d.spot,
       icon: ['cup', 'lamp', 'ice'][t],
       label: [

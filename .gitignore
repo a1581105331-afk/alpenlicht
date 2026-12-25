@@ -25,3 +25,6 @@ __pycache__/
 *.pyc
 .DS_Store
 *.log
+*.wav
+*.latents
+**/music/*.dat

@@ -11,6 +11,7 @@
 | 谁决定空房、预留时间和亮灯状态 | [server/store.mjs](../server/store.mjs) | `assign`、`publish`、`towns` |
 | 另一位玩家怎样看到变化 | [src/live.js](../src/live.js) | `connect`、`report` |
 | 街景怎样跟着变化 | [src/world/walk.js](../src/world/walk.js) | `regenerate`、`relight`、`render` |
+| 如何进入七桥护灯和月光冰壶 | [src/activities/winter.js](../src/activities/winter.js) | `openWinter`、`prepare`、`frame`、`close` |
 
 浏览器负责界面、Three.js 场景和输入。Node.js 在同一端口提供页面和 API，使用 SQLite 保存重启后仍要保留的内容。
 
@@ -20,9 +21,12 @@ flowchart LR
     UI["main.js · 页面和操作"]
     Room["room/ · 布置和留言"]
     View["world/ · 街景与镜头"]
+    Winter["activities/ · 七桥护灯和月光冰壶"]
     Live["live.js · 实时连接"]
     UI --> Room
     UI --> View
+    UI --> Winter
+    View -->|"复用渲染器"| Winter
     Live --> UI
     Live --> View
   end
@@ -60,6 +64,27 @@ flowchart LR
 4. 浏览器根据事件绘制飞行、雪雾和减速效果。在线位置、飞行中的雪球、雪人和烟花保存在进程内存，重启后清空。小屋、留言、手作库存、照片和排行榜存在 SQLite 中。
 
 **为什么有两种身份？** 住户由 Cookie 识别，街头的旅人由连接令牌识别。同一浏览器的两个标签页可以操作同一间房，却有各自的街头位置。测试两户人家时请使用隔离的浏览器会话。
+
+## 两个小镇挑战怎样运行
+
+街头按钮、地图地标和雪人「铃铛」共用 `data-go="explore"`。[main.js](../src/main.js) 的 `dispatch()` 根据镇号按需加载 [winter.js](../src/activities/winter.js) 和对应玩法。雪峰镇的热可可、挑战首页的「只去桥边放河灯」「只去冰场滑冰」仍走 [walk.js](../src/world/walk.js) 的 `explore()`。
+
+| 玩法 | 输入与界面 | 规则与自动化测试 | 三维画面 |
+| --- | --- | --- | --- |
+| 七桥护灯 | [river.js](../src/activities/river.js) 处理转舵、倒划、冲刺和雷达 | [river-game.js](../src/activities/river-game.js) 的 `createRiver()` 按种子生成航道，每秒模拟 60 步。[航道测试](../test/river-game.test.mjs) 覆盖漂移、碰撞、择洞和交付 | [river-stage.js](../src/activities/river-stage.js) 建河岸和桥，[river-view.js](../src/activities/river-view.js) 绘制船、漂灯和障碍 |
+| 月光冰壶 | [curl.js](../src/activities/curl.js) 处理瞄准、擦冰、电脑回合和同屏轮流操作 | [curl-game.js](../src/activities/curl-game.js) 的 `createCurlGame()` 每秒模拟 100 步。准线、电脑试投和实际出手共用物理规则。[冰壶测试](../test/curl-game.test.mjs) 覆盖旋向、守卫复位、连撞、计分和加赛 | [curl-view.js](../src/activities/curl-view.js) 绘制冰道、石壶与准线，并将指针位置投影到冰面 |
+
+`openWinter()` 管理选项、暂停和结算。每个玩法导出 `guide` 与 `createRound()`，通过 `showChallenge(frame)` 复用漫游画布、WebGL 渲染器和帧循环。挑战期间街景停止推进，实时位置上报为 `away`。退出时解绑输入，释放 [winter-kit.js](../src/activities/winter-kit.js) 管理的场景资源，恢复街景和待收礼物。
+
+两个挑战的物理、对手与计分都在浏览器运行。`record()` 按玩法和难度向 `localStorage` 写入一个数值，分别为护灯通关最高分和冰壶单人胜场。同屏双人不计入战绩。禁用存储仍能游玩。两项挑战均不提交滑雪榜，也不写入 SQLite。
+
+只改玩法规则时，可先运行 `node --test test/river-game.test.mjs test/curl-game.test.mjs`。改动界面或场景时，还要用键盘和触屏检查暂停、重开、切换小镇和退出后的街头操作。
+
+## 配乐如何切换
+
+[music.js](../src/music.js) 监听小屋、滑雪和冬季挑战容器的显隐，切镇时由 `selectTown()` 主动同步。[music-player.js](../src/music-player.js) 在用户首次操作后创建一个 Web Audio 上下文。每次只请求当前场景的 MP3，切换时交叉淡化 1.4 秒。短时间返回可复用淡出中的缓冲区，其余场景只保留播放位置。切到后台或静音时暂停上下文并取消未完成的请求，已过期的解码结果会被丢弃。[music-controls.js](../src/music-controls.js) 在不同界面复用同一组按钮。
+
+七首无歌词配乐由 Sound 生成，经过循环衔接、响度调整和压缩。`src/assets/music/` 保存 32 kHz、96 kbps 的立体声 MP3。更新时保留文件名，运行 `npm run check` 生成带指纹的资源并检查[切换、静音与异常恢复](../test/music-player.test.mjs)。服务器只需分发 `dist/` 中的版本。原始录音和续作文件保存在仓库外。
 
 ## 常见修改怎么下手
 

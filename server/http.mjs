@@ -14,6 +14,7 @@ const mime = {
   '.svg': 'image/svg+xml',
   '.webp': 'image/webp',
   '.jpg': 'image/jpeg',
+  '.mp3': 'audio/mpeg',
   '.png': 'image/png',
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
@@ -63,6 +64,9 @@ export function staticFiles(dir) {
     const { size, mtimeMs } = gzip ? asset.gz : asset.plain
     const etag = `W/"${Math.trunc(mtimeMs)}-${size}"`
     res.setHeader('Content-Type', asset.type)
+    // 允许站外卡片展示公开封面，其余资源沿用服务入口的同源策略。
+    if (/^\/assets\/share-[0-9a-f]{12}\.jpg$/.test(path))
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin')
     res.setHeader(
       'Cache-Control',
       path.startsWith('/assets/') ? 'public,max-age=31536000,immutable' : 'no-cache'
